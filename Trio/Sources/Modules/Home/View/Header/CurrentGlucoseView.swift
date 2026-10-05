@@ -21,6 +21,8 @@ struct CurrentGlucoseView: View {
     var cgmSensorExpiresAt: Date?
     /// Wall-clock end of the warmup window. Drives the warmup countdown tag.
     var cgmWarmupEndsAt: Date?
+    /// Activation-time-based warmup state for a production Libre sensor.
+    var libreWarmupState: LibreWarmupDisplayState?
 
     @State private var rotationDegrees: Double = 0.0
     @State private var angularGradient = AngularGradient(colors: [
@@ -91,14 +93,19 @@ struct CurrentGlucoseView: View {
                 .blur(radius: 24)
                 .opacity(colorScheme == .dark ? 0.32 : 0.20)
 
-            if let progress = cgmProgress, shouldShowArc {
+            if let warmup = libreWarmupState, warmup.isActive(at: timerDate) {
+                SensorLifecycleArcView(
+                    progress: warmup.progress(at: timerDate),
+                    progressState: .warning
+                )
+            } else if libreWarmupState == nil, let progress = cgmProgress, shouldShowArc {
                 SensorLifecycleArcView(
                     progress: progress.percentComplete,
                     progressState: progress.progressState
                 )
             }
 
-            TrendShape(gradient: angularGradient, color: triangleColor, showArrow: true, cutouts: trendCutouts)
+            TrendShape(gradient: angularGradient, color: triangleColor, showArrow: !isInWarmup, cutouts: trendCutouts)
                 .rotationEffect(.degrees(rotationDegrees))
 
             VStack(alignment: .center) {
@@ -194,6 +201,14 @@ struct CurrentGlucoseView: View {
     /// One combined VoiceOver description for the bobble, e.g.
     /// "Glucose 79 mg/dL, in range, falling, delta -2, 1 minute ago".
     private var bobbleAccessibilityLabel: String {
+        if isInWarmup {
+            var parts = [String(localized: "Sensor warming up", comment: "Accessibility: Libre sensor warmup")]
+            if let endsAt = warmupEndsAt {
+                let remaining = Duration.seconds(endsAt.timeIntervalSince(timerDate))
+                parts.append(remaining.formattedSpokenTimeSpan(.largestTwoUnits))
+            }
+            return parts.joined(separator: ", ")
+        }
         guard let glucoseValue = glucose.last?.glucose, let date = glucose.last?.date, isReadingFresh else {
             return String(localized: "Glucose unavailable", comment: "Accessibility: no fresh glucose")
         }
@@ -216,28 +231,40 @@ struct CurrentGlucoseView: View {
     }
 
     @ViewBuilder private func bobbleContent() -> some View {
-        HStack {
-            if let glucoseValue = glucose.last?.glucose, isReadingFresh {
-                let displayGlucose = Decimal(glucoseValue).formatted(for: units)
-                Text(glucoseValue == 400 ? "HIGH" : displayGlucose)
-                    .font(.system(size: 40, weight: .bold, design: .rounded))
-                    .foregroundStyle(glucoseColor(for: glucoseValue))
-            } else {
-                Text("– –")
-                    .font(.system(size: 40, weight: .bold, design: .rounded))
-                    .foregroundStyle(.secondary)
+        if isInWarmup {
+            VStack(spacing: 4) {
+                Image(systemName: "hourglass")
+                    .font(.title2)
+                    .foregroundStyle(.orange)
+                Text("Warming up")
+                    .font(.caption)
+                    .fontWeight(.bold)
+                    .foregroundStyle(.orange)
             }
-        }
-        if let date = glucose.last?.date, isReadingFresh {
+        } else {
             HStack {
-                Group {
-                    Text(date.formattedTimeAgo())
-                    Text(delta)
+                if let glucoseValue = glucose.last?.glucose, isReadingFresh {
+                    let displayGlucose = Decimal(glucoseValue).formatted(for: units)
+                    Text(glucoseValue == 400 ? "HIGH" : displayGlucose)
+                        .font(.system(size: 40, weight: .bold, design: .rounded))
+                        .foregroundStyle(glucoseColor(for: glucoseValue))
+                } else {
+                    Text("– –")
+                        .font(.system(size: 40, weight: .bold, design: .rounded))
+                        .foregroundStyle(.secondary)
                 }
-                .font(.callout).fontWeight(.bold)
-                .foregroundStyle(colorScheme == .dark ? Color.white.opacity(0.9) : Color.secondary)
             }
-            .frame(alignment: .top)
+            if let date = glucose.last?.date, isReadingFresh {
+                HStack {
+                    Group {
+                        Text(date.formattedTimeAgo())
+                        Text(delta)
+                    }
+                    .font(.callout).fontWeight(.bold)
+                    .foregroundStyle(colorScheme == .dark ? Color.white.opacity(0.9) : Color.secondary)
+                }
+                .frame(alignment: .top)
+            }
         }
     }
 
@@ -271,6 +298,7 @@ struct CurrentGlucoseView: View {
     private var stalenessState: (imageName: String, label: String, color: Color)? {
         guard !isReadingFresh,
               !isInWarmup,
+              libreWarmupState == nil,
               let status = cgmStatus,
               !status.imageName.isEmpty
         else { return nil }
@@ -299,6 +327,7 @@ struct CurrentGlucoseView: View {
     private var shouldShowArc: Bool {
         // Bridge faults must remain visible even with fresh glucose and a distant expiry.
         if cgmStatus?.alwaysShow == true { return true }
+        if libreWarmupState != nil { return isInWarmup }
         if isInWarmup { return true }
         if let expiresAt = cgmSensorExpiresAt {
             return expiresAt.timeIntervalSinceNow <= 48 * 60 * 60
@@ -306,8 +335,12 @@ struct CurrentGlucoseView: View {
         return cgmProgress?.progressState != .normalCGM
     }
 
-    /// Prefer structured bridge state; retain the string fallback for existing LoopKit managers.
+    /// Libre uses activation time, not a localized status string. Other
+    /// managers prefer structured bridge state and retain the string fallback.
     private var isInWarmup: Bool {
+        if let libreWarmupState {
+            return libreWarmupState.isActive(at: timerDate)
+        }
         if let isWarmingUp = cgmStatus?.isWarmingUp { return isWarmingUp }
         guard let message = cgmStatus?.localizedMessage else { return false }
         let lowered = message.lowercased()
@@ -323,8 +356,8 @@ struct CurrentGlucoseView: View {
     /// the tag is gated to the same 48h window as the arc.
     private var tagLabel: (text: String, spoken: String, theme: SensorStatusTagTheme, icon: String?)? {
         if isInWarmup {
-            if let endsAt = cgmWarmupEndsAt {
-                let remaining = Duration.seconds(endsAt.timeIntervalSinceNow)
+            if let endsAt = warmupEndsAt {
+                let remaining = Duration.seconds(endsAt.timeIntervalSince(timerDate))
                 return (
                     remaining.formattedTimeSpan(.largestTwoUnits),
                     remaining.formattedSpokenTimeSpan(.largestTwoUnits),
@@ -364,6 +397,10 @@ struct CurrentGlucoseView: View {
             )
         }
         return nil
+    }
+
+    private var warmupEndsAt: Date? {
+        libreWarmupState?.endsAt ?? cgmWarmupEndsAt
     }
 
     private func theme(for status: CgmDisplayStatus) -> SensorStatusTagTheme {
