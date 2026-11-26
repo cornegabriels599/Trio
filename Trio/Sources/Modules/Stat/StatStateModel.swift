@@ -7,6 +7,9 @@ import Swinject
 extension Stat {
     @Observable final class StateModel: BaseStateModel<Provider> {
         @ObservationIgnored @Injected() var settings: SettingsManager!
+        @ObservationIgnored @Injected() var apsManager: APSManager!
+        @ObservationIgnored @Injected() var fetchGlucoseManager: FetchGlucoseManager!
+        @ObservationIgnored @Injected() var storage: FileStorage!
         var highLimit: Decimal = 180
         var lowLimit: Decimal = 70
         var eA1cDisplayUnit: EstimatedA1cDisplayUnit = .percent
@@ -138,7 +141,7 @@ extension Stat {
             }
         }
 
-        private func fetchGlucose(for interval: StatsTimeIntervalWithToday) async -> [NSManagedObjectID] {
+        func fetchGlucose(for interval: StatsTimeIntervalWithToday) async -> [NSManagedObjectID] {
             do {
                 let context = CoreDataStack.shared.newTaskContext()
                 context.name = "StatStateModel.fetchGlucose"
@@ -175,7 +178,7 @@ extension Stat {
                     return fetchedResults.compactMap { $0["objectID"] as? NSManagedObjectID }
                 }
             } catch {
-                debug(.default, "\(DebuggingIdentifiers.failed) Error fetching glucose for stats: \(error)")
+                warning(.ui, "Fetching glucose for statistics failed", error: error)
                 return []
             }
         }
@@ -187,9 +190,7 @@ extension Stat {
                 }
                 glucoseFromPersistence = glucoseObjects
             } catch {
-                debugPrint(
-                    "Home State: \(#function) \(DebuggingIdentifiers.failed) error while updating the glucose array: \(error)"
-                )
+                warning(.ui, "Loading glucose for statistics failed", error: error)
             }
         }
 
@@ -200,9 +201,7 @@ extension Stat {
                 }
                 glucoseReadings = glucoseObjects
             } catch {
-                debugPrint(
-                    "Home State: \(#function) \(DebuggingIdentifiers.failed) error while updating the all glucose array: \(error.localizedDescription)"
-                )
+                warning(.ui, "Loading all glucose readings for statistics failed", error: error)
             }
         }
     }
@@ -355,7 +354,7 @@ extension Stat.StateModel {
     }
 
     /// Defines the available time periods for duration-based statistics
-    enum StatsTimeInterval: String, CaseIterable, Identifiable {
+    enum StatsTimeInterval: String, CaseIterable, Identifiable, Codable {
         /// Single day interval
         case day = "D"
         /// Week interval

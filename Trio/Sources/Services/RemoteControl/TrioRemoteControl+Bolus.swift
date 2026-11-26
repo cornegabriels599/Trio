@@ -21,7 +21,7 @@ extension TrioRemoteControl {
             return
         }
 
-        debug(.remoteControl, "Enacting bolus command with amount: \(bolusAmount) units.")
+        debug(.remote, "Enacting remote bolus of \(bolusAmount) U")
 
         guard let apsManager = await TrioApp.resolver.resolve(APSManager.self) else {
             await logError(
@@ -69,7 +69,7 @@ private extension BolusSafetyRejection {
         case .iobUnavailable:
             return "Command rejected: current IOB is not available."
         case let .exceedsMaxIOB(currentIOB, maxIOB):
-            return "Command rejected: bolus amount (\(bolusAmount) units) would exceed max IOB (\(maxIOB) units). Current IOB: \(currentIOB) units."
+            return "Command rejected: bolus amount (\(bolusAmount) units) would exceed max IOB (\(maxIOB) units). Current IOB: \(currentIOB.formattedIOB(locale: Locale(identifier: "en_US_POSIX"))) units."
         case .recentBolusWithinWindow:
             return "Command rejected: boluses totaling more than 20% of the requested amount have been delivered since the command was sent."
         }
