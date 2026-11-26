@@ -1,17 +1,10 @@
 #!/usr/bin/env bash
-# Update all three TestFlight tracks when nightscout/Trio has new commits.
+# Update all three TestFlight tracks without rewriting vanilla history.
 #
-#   main              vanilla Trio Main — fast-forward to upstream/main;
-#                     if an overlay commit blocks ff, merge upstream/main
-#                     (never rebase/force this branch).
-#   dev               vanilla Trio Dev — same policy against upstream/dev.
-#   upgrade/trio-1.0  custom clinic app — rebase custom commits onto
-#                     upstream/main. Force-with-lease only after a clean
-#                     rebase that still has clinic/overlay files.
-#
-# Overlay files on vanilla branches (flavor map, apply script, Sunday
-# workflow, checklist, flavor bits in Build Trio / Add Identifiers) are
-# restored if a fast-forward would drop them.
+# main/dev use ordinary merges and normal pushes. The custom branch rebases
+# onto upstream/main and uses an exact force-with-lease only after all checks
+# pass. Superproject fetches never recurse into historical submodule commits;
+# each final candidate tip is validated recursively in fresh repositories.
 
 set -euo pipefail
 
@@ -20,23 +13,29 @@ set -euo pipefail
 : "${GITHUB_STEP_SUMMARY:?GITHUB_STEP_SUMMARY is required}"
 
 CUSTOM_BRANCH="upgrade/trio-1.0"
+VALIDATOR=".github/scripts/validate_tip_submodules.sh"
 MAIN_UPDATED=false
 DEV_UPDATED=false
 CUSTOM_UPDATED=false
+MAIN_FAILED=false
+DEV_FAILED=false
 CUSTOM_FAILED=false
-VANILLA_FAILED=false
+MAIN_CONFLICT_FILES=""
+DEV_CONFLICT_FILES=""
 CUSTOM_CONFLICT_FILES=""
 CUSTOM_BEFORE_SHA=""
 UPSTREAM_MAIN_SHA=""
 UPSTREAM_DEV_SHA=""
-LIBRECRKIT_URL="https://github.com/SimonXuku/LibreCRKit.git"
-LIBRECRKIT_BRANCH="trio"
-LIBRELOOP_BRANCH="trio"
+FAILURE_REPORT=""
+LIBRECRKIT_URL="${LIBRECRKIT_URL:-https://github.com/SimonXuku/LibreCRKit.git}"
+LIBRECRKIT_BRANCH="${LIBRECRKIT_BRANCH:-trio}"
+LIBRELOOP_BRANCH="${LIBRELOOP_BRANCH:-trio}"
 
 OVERLAY_FILES=(
   ".github/app-flavors.yml"
   ".github/scripts/apply_app_flavor.sh"
   ".github/scripts/sunday_sync_all_tracks.sh"
+  ".github/scripts/validate_tip_submodules.sh"
   ".github/workflows/sunday_sync_all_tracks.yml"
   ".github/workflows/build_trio.yml"
   ".github/workflows/add_identifiers.yml"
@@ -47,6 +46,7 @@ CUSTOM_MUST_KEEP=(
   ".github/app-flavors.yml"
   ".github/scripts/apply_app_flavor.sh"
   ".github/scripts/sunday_sync_all_tracks.sh"
+  ".github/scripts/validate_tip_submodules.sh"
   ".github/workflows/sunday_sync_all_tracks.yml"
   "Trio/Sources/Services/Network/OpenSourceClinic/OpenSourceClinicAPI.swift"
   "Trio/Sources/Modules/OpenSourceClinicConfig/OpenSourceClinicConfigProvider.swift"
@@ -57,27 +57,97 @@ write_outputs() {
     echo "MAIN_UPDATED=${MAIN_UPDATED}"
     echo "DEV_UPDATED=${DEV_UPDATED}"
     echo "CUSTOM_UPDATED=${CUSTOM_UPDATED}"
+    echo "MAIN_FAILED=${MAIN_FAILED}"
+    echo "DEV_FAILED=${DEV_FAILED}"
     echo "CUSTOM_FAILED=${CUSTOM_FAILED}"
+    echo "MAIN_CONFLICT_FILES<<EOF"
+    printf '%s\n' "${MAIN_CONFLICT_FILES}"
+    echo "EOF"
+    echo "DEV_CONFLICT_FILES<<EOF"
+    printf '%s\n' "${DEV_CONFLICT_FILES}"
+    echo "EOF"
     echo "CUSTOM_CONFLICT_FILES<<EOF"
     printf '%s\n' "${CUSTOM_CONFLICT_FILES}"
     echo "EOF"
     echo "CUSTOM_BEFORE_SHA=${CUSTOM_BEFORE_SHA}"
     echo "UPSTREAM_MAIN_SHA=${UPSTREAM_MAIN_SHA}"
     echo "UPSTREAM_DEV_SHA=${UPSTREAM_DEV_SHA}"
+    echo "FAILURE_REPORT<<EOF"
+    printf '%s\n' "${FAILURE_REPORT}"
+    echo "EOF"
   } >> "${GITHUB_OUTPUT}"
 }
 
 trap write_outputs EXIT
 
+append_failure_report() {
+  local track="$1"
+  local phase="$2"
+  local detail="$3"
+
+  if [[ -n "${FAILURE_REPORT}" ]]; then
+    FAILURE_REPORT+=$'\n'
+  fi
+  FAILURE_REPORT+="- **${track} / ${phase}:** ${detail}"
+}
+
+record_failure() {
+  local track="$1"
+  local phase="$2"
+  local detail="$3"
+
+  case "${track}" in
+    main) MAIN_FAILED=true ;;
+    dev) DEV_FAILED=true ;;
+    custom) CUSTOM_FAILED=true ;;
+    *)
+      echo "::error::Unknown track ${track}"
+      return 1
+      ;;
+  esac
+  append_failure_report "${track}" "${phase}" "${detail}"
+  echo "::error::${track} ${phase} failed: ${detail}"
+  {
+    echo "- **FAILED (${phase}):** ${detail}"
+    echo
+  } >> "${GITHUB_STEP_SUMMARY}"
+}
+
 git config user.name "github-actions[bot]"
 git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
 git remote add upstream "https://github.com/${UPSTREAM_REPO}.git" 2>/dev/null || true
-git fetch --no-tags origin main dev "${CUSTOM_BRANCH}"
-git fetch --no-tags upstream main dev
 
-UPSTREAM_MAIN_SHA="$(git rev-parse refs/remotes/upstream/main)"
-UPSTREAM_DEV_SHA="$(git rev-parse refs/remotes/upstream/dev)"
+ORIGIN_MAIN_READY=true
+ORIGIN_DEV_READY=true
+ORIGIN_CUSTOM_READY=true
+UPSTREAM_MAIN_READY=true
+UPSTREAM_DEV_READY=true
+
+if ! git fetch --recurse-submodules=no --no-tags origin main; then
+  ORIGIN_MAIN_READY=false
+  record_failure main fetch "Could not fetch origin/main; no main push was attempted."
+fi
+if ! git fetch --recurse-submodules=no --no-tags origin dev; then
+  ORIGIN_DEV_READY=false
+  record_failure dev fetch "Could not fetch origin/dev; no dev push was attempted."
+fi
+if ! git fetch --recurse-submodules=no --no-tags origin "${CUSTOM_BRANCH}"; then
+  ORIGIN_CUSTOM_READY=false
+  record_failure custom fetch "Could not fetch the custom branch; no custom push was attempted."
+fi
+if ! git fetch --recurse-submodules=no --no-tags upstream main; then
+  UPSTREAM_MAIN_READY=false
+  record_failure main fetch "Could not fetch upstream/main; no main push was attempted."
+  record_failure custom fetch "Could not fetch upstream/main; no custom push was attempted."
+else
+  UPSTREAM_MAIN_SHA="$(git rev-parse refs/remotes/upstream/main)"
+fi
+if ! git fetch --recurse-submodules=no --no-tags upstream dev; then
+  UPSTREAM_DEV_READY=false
+  record_failure dev fetch "Could not fetch upstream/dev; no dev push was attempted."
+else
+  UPSTREAM_DEV_SHA="$(git rev-parse refs/remotes/upstream/dev)"
+fi
 
 snapshot_files() {
   local dest="$1"
@@ -122,7 +192,7 @@ restore_overlay_if_needed() {
       restored=true
     fi
   done
-  if [[ "${restored}" == true ]]; then
+  if [[ "${restored}" == true ]] && ! git diff --cached --quiet; then
     git commit -m "Keep clinic flavor overlay after Nightscout sync"
   fi
 }
@@ -154,8 +224,9 @@ preserve_libre_submodule_overlay() {
 }
 
 resolve_vanilla_conflicts() {
-  local backup="$1"
-  local librecrkit_sha="$2"
+  local branch="$1"
+  local backup="$2"
+  local librecrkit_sha="$3"
   local file
   local unresolved
 
@@ -177,6 +248,10 @@ resolve_vanilla_conflicts() {
   if [[ -n "${unresolved}" ]]; then
     echo "::error::Merge conflicts on vanilla branch (not auto-resolved):"
     echo "${unresolved}"
+    case "${branch}" in
+      main) MAIN_CONFLICT_FILES="${unresolved}" ;;
+      dev) DEV_CONFLICT_FILES="${unresolved}" ;;
+    esac
     git merge --abort || true
     return 1
   fi
@@ -195,6 +270,16 @@ mark_vanilla_updated() {
   esac
 }
 
+validate_candidate_tip() {
+  local track="$1"
+  local label="$2"
+
+  if ! bash "${VALIDATOR}" . HEAD "${label}"; then
+    record_failure "${track}" submodules "Final-tip recursive submodule validation failed; see the job log for paths and commit IDs."
+    return 1
+  fi
+}
+
 sync_vanilla() {
   local branch="$1"
   local upstream_ref="$2"
@@ -204,20 +289,25 @@ sync_vanilla() {
   upstream_sha="$(git rev-parse "${upstream_ref}")"
   librecrkit_sha="$(git rev-parse "refs/remotes/origin/${branch}:LibreCRKit")"
 
-  echo "## ${branch}" >> "${GITHUB_STEP_SUMMARY}"
-  echo >> "${GITHUB_STEP_SUMMARY}"
-  echo "- Local: \`${local_sha}\`" >> "${GITHUB_STEP_SUMMARY}"
-  echo "- Upstream: \`${upstream_sha}\`" >> "${GITHUB_STEP_SUMMARY}"
+  {
+    echo "## ${branch}"
+    echo
+    echo "- Local: \`${local_sha}\`"
+    echo "- Upstream: \`${upstream_sha}\`"
+  } >> "${GITHUB_STEP_SUMMARY}"
 
   if git merge-base --is-ancestor "${upstream_sha}" "${local_sha}"; then
+    git switch -C "sync/${branch}" "refs/remotes/origin/${branch}"
+    if ! validate_candidate_tip "${branch}" "${branch}"; then
+      return 1
+    fi
     echo "- Already contains upstream; no update." >> "${GITHUB_STEP_SUMMARY}"
     echo >> "${GITHUB_STEP_SUMMARY}"
     echo "${branch} already contains ${upstream_ref}"
     return 0
   fi
 
-  git branch -f "sync/${branch}" "refs/remotes/origin/${branch}"
-  git switch "sync/${branch}"
+  git switch -C "sync/${branch}" "refs/remotes/origin/${branch}"
 
   backup="$(mktemp -d)"
   snapshot_files "${backup}" "${OVERLAY_FILES[@]}"
@@ -228,9 +318,13 @@ sync_vanilla() {
   else
     echo "Fast-forward blocked on ${branch} (overlay commit); merging ${upstream_ref}"
     if ! git merge --no-ff --no-edit "${upstream_ref}"; then
-      if ! resolve_vanilla_conflicts "${backup}" "${librecrkit_sha}"; then
-        echo "- Merge failed; conflicts left unresolved." >> "${GITHUB_STEP_SUMMARY}"
-        echo >> "${GITHUB_STEP_SUMMARY}"
+      if ! resolve_vanilla_conflicts "${branch}" "${backup}" "${librecrkit_sha}"; then
+        local conflict_detail
+        case "${branch}" in
+          main) conflict_detail="${MAIN_CONFLICT_FILES}" ;;
+          dev) conflict_detail="${DEV_CONFLICT_FILES}" ;;
+        esac
+        record_failure "${branch}" merge "Unresolved files: ${conflict_detail//$'\n'/, }"
         return 1
       fi
     fi
@@ -242,8 +336,17 @@ sync_vanilla() {
   if ! git diff --cached --quiet; then
     git commit -m "Keep Libre submodule overlay after Nightscout sync"
   fi
-  git push origin "HEAD:refs/heads/${branch}"
-  git fetch --no-tags origin "${branch}"
+  if ! validate_candidate_tip "${branch}" "${branch}"; then
+    return 1
+  fi
+  if ! git push origin "HEAD:refs/heads/${branch}"; then
+    record_failure "${branch}" push "Normal push failed; no force push was attempted."
+    return 1
+  fi
+  if ! git fetch --recurse-submodules=no --no-tags origin "${branch}"; then
+    record_failure "${branch}" verify "Push completed but the remote ref could not be fetched for verification."
+    return 1
+  fi
   mark_vanilla_updated "${branch}"
   echo "- Pushed \`${branch}\` (no force)." >> "${GITHUB_STEP_SUMMARY}"
   echo >> "${GITHUB_STEP_SUMMARY}"
@@ -269,20 +372,29 @@ sync_custom() {
   librecrkit_sha="$(git rev-parse "refs/remotes/origin/${CUSTOM_BRANCH}:LibreCRKit")"
   CUSTOM_BEFORE_SHA="${local_sha}"
 
-  echo "## ${CUSTOM_BRANCH}" >> "${GITHUB_STEP_SUMMARY}"
-  echo >> "${GITHUB_STEP_SUMMARY}"
-  echo "- Local: \`${local_sha}\`" >> "${GITHUB_STEP_SUMMARY}"
-  echo "- Upstream main: \`${upstream_sha}\`" >> "${GITHUB_STEP_SUMMARY}"
+  {
+    echo "## ${CUSTOM_BRANCH}"
+    echo
+    echo "- Local: \`${local_sha}\`"
+    echo "- Upstream main: \`${upstream_sha}\`"
+  } >> "${GITHUB_STEP_SUMMARY}"
 
   if git merge-base --is-ancestor "${upstream_sha}" "${local_sha}"; then
+    git switch -C sync/custom "refs/remotes/origin/${CUSTOM_BRANCH}"
+    if ! custom_files_present; then
+      record_failure custom content "Required clinic or overlay files are missing from the current custom tip."
+      return 1
+    fi
+    if ! validate_candidate_tip custom "${CUSTOM_BRANCH}"; then
+      return 1
+    fi
     echo "- Already contains nightscout/Trio main; no rebase." >> "${GITHUB_STEP_SUMMARY}"
     echo >> "${GITHUB_STEP_SUMMARY}"
     echo "${CUSTOM_BRANCH} already contains upstream/main"
     return 0
   fi
 
-  git branch -f sync/custom "refs/remotes/origin/${CUSTOM_BRANCH}"
-  git switch sync/custom
+  git switch -C sync/custom "refs/remotes/origin/${CUSTOM_BRANCH}"
   preserve_libre_submodule_overlay "${librecrkit_sha}"
   if ! git diff --cached --quiet; then
     git commit -m "Keep Libre submodule overlay before Nightscout sync"
@@ -290,7 +402,10 @@ sync_custom() {
   git submodule sync --recursive
   # Submodule pointer commits (LibreTransmitter, etc.) conflict as
   # "not checked out" unless the submodule is present before rebase.
-  git submodule update --init --recursive
+  if ! git -c fetch.recurseSubmodules=false submodule update --init --recursive; then
+    record_failure custom submodules "The current custom tip could not initialize its recursive submodules; no rebase or push was attempted."
+    return 1
+  fi
 
   if git rebase refs/remotes/upstream/main; then
     preserve_libre_submodule_overlay "${librecrkit_sha}"
@@ -299,15 +414,21 @@ sync_custom() {
     fi
     if ! custom_files_present; then
       echo "::error::Rebase succeeded but clinic/overlay files are missing. Not pushing."
-      git reset --hard "${local_sha}"
-      CUSTOM_FAILED=true
-      echo "- Rebase dropped required clinic/overlay files. Branch was not force-pushed." >> "${GITHUB_STEP_SUMMARY}"
-      echo >> "${GITHUB_STEP_SUMMARY}"
+      record_failure custom content "Rebase dropped required clinic or overlay files; the branch was not force-pushed."
       return 1
     fi
-    git push --force-with-lease="refs/heads/${CUSTOM_BRANCH}:${local_sha}" \
-      origin "HEAD:refs/heads/${CUSTOM_BRANCH}"
-    git fetch --no-tags origin "${CUSTOM_BRANCH}"
+    if ! validate_candidate_tip custom "${CUSTOM_BRANCH}"; then
+      return 1
+    fi
+    if ! git push --force-with-lease="refs/heads/${CUSTOM_BRANCH}:${local_sha}" \
+      origin "HEAD:refs/heads/${CUSTOM_BRANCH}"; then
+      record_failure custom push "Exact force-with-lease failed; the remote branch was not overwritten."
+      return 1
+    fi
+    if ! git fetch --recurse-submodules=no --no-tags origin "${CUSTOM_BRANCH}"; then
+      record_failure custom verify "Push completed but the remote custom ref could not be fetched for verification."
+      return 1
+    fi
     CUSTOM_UPDATED=true
     echo "- Rebased custom commits onto \`${upstream_sha}\` and force-with-lease pushed." >> "${GITHUB_STEP_SUMMARY}"
     echo >> "${GITHUB_STEP_SUMMARY}"
@@ -316,15 +437,16 @@ sync_custom() {
 
   CUSTOM_CONFLICT_FILES="$(git diff --name-only --diff-filter=U || true)"
   git rebase --abort || true
-  CUSTOM_FAILED=true
   echo "::error::Rebase of ${CUSTOM_BRANCH} onto nightscout/Trio main conflicted. Not force-pushing."
-  echo "- Rebase conflicted. Branch was left unchanged (no force-push)." >> "${GITHUB_STEP_SUMMARY}"
+  record_failure custom rebase "Rebase conflicted; no force push occurred."
   if [[ -n "${CUSTOM_CONFLICT_FILES}" ]]; then
-    echo "- Conflicted files:" >> "${GITHUB_STEP_SUMMARY}"
-    echo >> "${GITHUB_STEP_SUMMARY}"
-    echo '```' >> "${GITHUB_STEP_SUMMARY}"
-    printf '%s\n' "${CUSTOM_CONFLICT_FILES}" >> "${GITHUB_STEP_SUMMARY}"
-    echo '```' >> "${GITHUB_STEP_SUMMARY}"
+    {
+      echo "- Conflicted files:"
+      echo
+      echo '```'
+      printf '%s\n' "${CUSTOM_CONFLICT_FILES}"
+      echo '```'
+    } >> "${GITHUB_STEP_SUMMARY}"
   fi
   echo >> "${GITHUB_STEP_SUMMARY}"
   return 1
@@ -338,17 +460,24 @@ sync_custom() {
   echo
 } >> "${GITHUB_STEP_SUMMARY}"
 
-if ! sync_vanilla main refs/remotes/upstream/main; then
-  VANILLA_FAILED=true
+if [[ "${ORIGIN_MAIN_READY}" == true && "${UPSTREAM_MAIN_READY}" == true ]]; then
+  sync_vanilla main refs/remotes/upstream/main || true
 fi
-if ! sync_vanilla dev refs/remotes/upstream/dev; then
-  VANILLA_FAILED=true
+if [[ "${ORIGIN_DEV_READY}" == true && "${UPSTREAM_DEV_READY}" == true ]]; then
+  sync_vanilla dev refs/remotes/upstream/dev || true
 fi
 
-custom_status=0
-sync_custom || custom_status=$?
+if [[ "${ORIGIN_CUSTOM_READY}" == true && "${UPSTREAM_MAIN_READY}" == true ]]; then
+  sync_custom || true
+fi
 
-if [[ "${CUSTOM_FAILED}" == true || "${custom_status}" -ne 0 || "${VANILLA_FAILED}" == true ]]; then
+if [[ "${MAIN_FAILED}" == true || "${DEV_FAILED}" == true || "${CUSTOM_FAILED}" == true ]]; then
+  {
+    echo "## Failures"
+    echo
+    printf '%s\n' "${FAILURE_REPORT}"
+    echo
+  } >> "${GITHUB_STEP_SUMMARY}"
   echo "::error::Sunday sync finished with failures (see job summary)."
   exit 1
 fi
