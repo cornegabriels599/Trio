@@ -34,10 +34,16 @@ jobs:
       MAIN_UPDATED: ${{ steps.sync.outputs.MAIN_UPDATED }}
       DEV_UPDATED: ${{ steps.sync.outputs.DEV_UPDATED }}
       CUSTOM_UPDATED: ${{ steps.sync.outputs.CUSTOM_UPDATED }}
+      MAIN_FAILED: ${{ steps.sync.outputs.MAIN_FAILED }}
+      DEV_FAILED: ${{ steps.sync.outputs.DEV_FAILED }}
       CUSTOM_FAILED: ${{ steps.sync.outputs.CUSTOM_FAILED }}
+      MAIN_CONFLICT_FILES: ${{ steps.sync.outputs.MAIN_CONFLICT_FILES }}
+      DEV_CONFLICT_FILES: ${{ steps.sync.outputs.DEV_CONFLICT_FILES }}
       CUSTOM_CONFLICT_FILES: ${{ steps.sync.outputs.CUSTOM_CONFLICT_FILES }}
       CUSTOM_BEFORE_SHA: ${{ steps.sync.outputs.CUSTOM_BEFORE_SHA }}
       UPSTREAM_MAIN_SHA: ${{ steps.sync.outputs.UPSTREAM_MAIN_SHA }}
+      UPSTREAM_DEV_SHA: ${{ steps.sync.outputs.UPSTREAM_DEV_SHA }}
+      FAILURE_REPORT: ${{ steps.sync.outputs.FAILURE_REPORT }}
     steps:
       - name: Access
         id: workflow-permission
@@ -88,53 +94,69 @@ jobs:
         with:
           token: ${{ secrets.GH_PAT }}
           fetch-depth: 0
-          submodules: recursive
+          submodules: false
 
       - name: Sync all three tracks
         if: steps.workflow-permission.outputs.has_permission == 'true'
         id: sync
         run: bash .github/scripts/sunday_sync_all_tracks.sh
 
-      - name: Open issue when custom rebase fails
-        if: always() && steps.sync.outputs.CUSTOM_FAILED == 'true'
+      - name: Open or update issue when any track fails
+        if: |
+          always() &&
+          (steps.sync.outputs.MAIN_FAILED == 'true' ||
+           steps.sync.outputs.DEV_FAILED == 'true' ||
+           steps.sync.outputs.CUSTOM_FAILED == 'true')
         env:
+          MAIN_FAILED: ${{ steps.sync.outputs.MAIN_FAILED }}
+          DEV_FAILED: ${{ steps.sync.outputs.DEV_FAILED }}
+          CUSTOM_FAILED: ${{ steps.sync.outputs.CUSTOM_FAILED }}
           CUSTOM_BEFORE_SHA: ${{ steps.sync.outputs.CUSTOM_BEFORE_SHA }}
           UPSTREAM_MAIN_SHA: ${{ steps.sync.outputs.UPSTREAM_MAIN_SHA }}
+          UPSTREAM_DEV_SHA: ${{ steps.sync.outputs.UPSTREAM_DEV_SHA }}
+          MAIN_CONFLICT_FILES: ${{ steps.sync.outputs.MAIN_CONFLICT_FILES }}
+          DEV_CONFLICT_FILES: ${{ steps.sync.outputs.DEV_CONFLICT_FILES }}
           CUSTOM_CONFLICT_FILES: ${{ steps.sync.outputs.CUSTOM_CONFLICT_FILES }}
+          FAILURE_REPORT: ${{ steps.sync.outputs.FAILURE_REPORT }}
         run: |
           set -euo pipefail
-          title="Sunday rebase failed: upgrade/trio-1.0 onto nightscout/Trio main"
+          title="Sunday Sync All Tracks failed"
           body="$(cat <<EOF
-          Automatische Sunday-rebase van \`upgrade/trio-1.0\` op \`nightscout/Trio\` main is gestopt.
+          De automatische Sunday-sync is veilig gestopt voor één of meer tracks.
 
-          - Custom stond op: \`${CUSTOM_BEFORE_SHA}\`
-          - Nightscout main: \`${UPSTREAM_MAIN_SHA}\`
+          Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
 
-          De branch is **niet** geforceerd gepusht. Los de rebase lokaal op:
+          Resultaten:
 
-          \`\`\`
-          git fetch upstream
-          git checkout upgrade/trio-1.0
-          git rebase upstream/main
-          # fix conflicts, then:
-          git rebase --continue
-          git push --force-with-lease origin upgrade/trio-1.0
-          \`\`\`
+          ${FAILURE_REPORT:-"- Details ontbreken; controleer de joblog."}
 
-          Conflicted files:
+          Referenties:
 
-          \`\`\`
-          ${CUSTOM_CONFLICT_FILES:-"(not listed)"}
-          \`\`\`
+          - main failed: \`${MAIN_FAILED}\`
+          - dev failed: \`${DEV_FAILED}\`
+          - custom failed: \`${CUSTOM_FAILED}\`
+          - upstream main: \`${UPSTREAM_MAIN_SHA:-not fetched}\`
+          - upstream dev: \`${UPSTREAM_DEV_SHA:-not fetched}\`
+          - custom before: \`${CUSTOM_BEFORE_SHA:-not fetched}\`
+
+          Niet-opgeloste bestanden:
+
+          - main: ${MAIN_CONFLICT_FILES:-"(none listed)"}
+          - dev: ${DEV_CONFLICT_FILES:-"(none listed)"}
+          - custom: ${CUSTOM_CONFLICT_FILES:-"(none listed)"}
+
+          Mislukte tracks zijn niet gepusht. \`main\` en \`dev\` worden nooit
+          geforceerd gepusht; custom gebruikt alleen een exacte
+          \`--force-with-lease\` na een schone rebase en validatie.
           EOF
           )"
 
           if ! gh api "repos/${GITHUB_REPOSITORY}" --jq '.has_issues' | grep -qx true; then
-            echo "::warning::Issues are disabled on ${GITHUB_REPOSITORY}. Enable them under Settings → General → Features to file Sunday rebase alerts. The rebase conflict is still in the job log and summary."
+            echo "::warning::Issues are disabled on ${GITHUB_REPOSITORY}. The failure remains in the job log and summary."
             exit 0
           fi
 
-          existing="$(gh issue list --repo "${GITHUB_REPOSITORY}" --state open --search "in:title Sunday rebase failed: upgrade/trio-1.0" --json number --jq '.[0].number' || true)"
+          existing="$(gh issue list --repo "${GITHUB_REPOSITORY}" --state open --search "in:title \"${title}\"" --json number,title --jq '.[] | select(.title == "'"${title}"'") | .number' | head -n 1 || true)"
           if [[ -n "${existing}" && "${existing}" != "null" ]]; then
             gh issue edit "${existing}" --repo "${GITHUB_REPOSITORY}" --add-assignee "${GITHUB_REPOSITORY_OWNER}"
             gh issue comment "${existing}" --repo "${GITHUB_REPOSITORY}" --body "${body}"
