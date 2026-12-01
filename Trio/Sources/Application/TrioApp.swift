@@ -75,7 +75,9 @@ extension Notification.Name {
             _ = resolver.resolve(CalendarManager.self)!
         }
         _ = resolver.resolve(UserNotificationsManager.self)!
-        if shouldStartAppleWatchManager() {
+        // Pairing and installation flags are only valid after session activation.
+        // The manager must start first so it can activate WatchConnectivity.
+        if WCSession.isSupported() {
             _ = resolver.resolve(WatchManager.self)!
         }
         if shouldStartContactImageManager() {
@@ -136,13 +138,6 @@ extension Notification.Name {
             telemetry.scheduleRecurring()
             telemetry.checkAndSendIfOverdue(reason: .coldLaunch)
         }
-    }
-
-    private func shouldStartAppleWatchManager() -> Bool {
-        guard WCSession.isSupported() else { return false }
-
-        let session = WCSession.default
-        return session.isPaired || session.isWatchAppInstalled
     }
 
     private func shouldStartGarminManager(settings: TrioSettings) -> Bool {

@@ -177,7 +177,7 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
             session.activate()
             self.session = session
 
-            debug(.watch, "Watch session set up, paired: \(session.isPaired)")
+            debug(.watch, "Watch session activation requested")
         } else {
             debug(.watch, "Watch connectivity not supported on this device")
         }
@@ -769,6 +769,12 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
         }
 
         info(.watch, "Watch session activated, state \(activationState.rawValue), reachable: \(session.isReachable)")
+        if activationState == .activated {
+            debug(
+                .watch,
+                "Watch status after activation - isPaired: \(session.isPaired), isWatchAppInstalled: \(session.isWatchAppInstalled)"
+            )
+        }
 
         // Try to send initial data after activation
         Task {
