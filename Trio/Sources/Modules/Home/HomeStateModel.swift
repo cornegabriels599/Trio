@@ -612,10 +612,7 @@ extension Home {
                 .sink { [weak self] progress in
                     guard let self else { return }
                     self.cgmProgressHighlight = progress
-                    self.cgmSensorExpiresAt = Self.resolveSensorExpiresAt(
-                        manager: self.fetchGlucoseManager.cgmManager,
-                        glucoseSource: self.fetchGlucoseManager.glucoseSource
-                    )
+                    self.cgmSensorExpiresAt = self.fetchGlucoseManager.sensorExpiresAt
                     self.cgmWarmupEndsAt = Self.resolveWarmupEndsAt(
                         manager: self.fetchGlucoseManager.cgmManager
                     )
