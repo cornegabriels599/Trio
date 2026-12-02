@@ -11,7 +11,7 @@ func check(_ condition: @autoclosure () -> Bool, _ message: String) {
         check(WatchDeviceStatusFormatter.reservoirText(.nan) == "--", "Invalid reservoir must not be shown")
         check(WatchDeviceStatusFormatter.reservoirText(0) == "0 U", "A confirmed empty reservoir must remain visible")
         check(WatchDeviceStatusFormatter.reservoirText(85) == "85 U", "Reservoir amount changed")
-        check(WatchDeviceStatusFormatter.reservoirText(0xDEAD_BEEF) == "50+ U", "Omnipod marker must never be shown as billions of units")
+        check(WatchDeviceStatusFormatter.reservoirText(Decimal(UInt64(0xDEAD_BEEF))) == "50+ U", "Omnipod marker must never be shown as billions of units")
         check(WatchDeviceStatusFormatter.sensorRemainingText(until: nil, now: now) == "--", "Unknown sensor lifetime must not be guessed")
         check(WatchDeviceStatusFormatter.sensorRemainingText(until: now, now: now) == "Expired", "Expired sensor must not show positive remaining time")
         check(WatchDeviceStatusFormatter.sensorRemainingText(until: now.addingTimeInterval(-3600), now: now) == "Expired", "Past expiry must not wrap into remaining days")
