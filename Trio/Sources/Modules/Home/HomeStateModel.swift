@@ -982,6 +982,7 @@ extension Home {
             }
         }
 
+
         /// Wall-clock end of the sensor's warmup window; `nil` when not warming up.
         /// Direct LibreTransmitter reports its own warmup; Eversense does not.
         private static func resolveWarmupEndsAt(manager: CGMManagerUI?, glucoseSource: GlucoseSource?) -> Date? {

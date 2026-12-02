@@ -18,6 +18,8 @@ struct WatchState: Hashable, Equatable, Sendable, Encodable, Decodable {
     var lastLoopDate: Date?
     var lowGlucoseLimit: Double?
     var highGlucoseLimit: Double?
+    var reservoir: Decimal?
+    var sensorExpiresAt: Date?
     var overridePresets: [OverridePresetWatch] = []
     var tempTargetPresets: [TempTargetPresetWatch] = []
 
@@ -89,6 +91,8 @@ struct WatchState: Hashable, Equatable, Sendable, Encodable, Decodable {
             lhs.lastLoopDate == rhs.lastLoopDate &&
             lhs.lowGlucoseLimit == rhs.lowGlucoseLimit &&
             lhs.highGlucoseLimit == rhs.highGlucoseLimit &&
+            lhs.reservoir == rhs.reservoir &&
+            lhs.sensorExpiresAt == rhs.sensorExpiresAt &&
             lhs.overridePresets == rhs.overridePresets &&
             lhs.tempTargetPresets == rhs.tempTargetPresets &&
             lhs.maxBolus == rhs.maxBolus &&
@@ -130,6 +134,8 @@ struct WatchState: Hashable, Equatable, Sendable, Encodable, Decodable {
         hasher.combine(lastLoopDate)
         hasher.combine(lowGlucoseLimit)
         hasher.combine(highGlucoseLimit)
+        hasher.combine(reservoir)
+        hasher.combine(sensorExpiresAt)
         hasher.combine(overridePresets)
         hasher.combine(tempTargetPresets)
         hasher.combine(maxBolus)

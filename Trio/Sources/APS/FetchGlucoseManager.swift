@@ -1,7 +1,15 @@
+import AccuChekKit
 import Combine
 import CoreData
+import EversenseKit
 import Foundation
+import G6SensorKit
+import G7SensorKit
+import HealthKit
+import LibreLoop
+import LibreTransmitter
 import LoopKit
+import SyaiKit
 import LoopKitUI
 import SwiftDate
 import Swinject
@@ -32,6 +40,55 @@ protocol FetchGlucoseManager: SourceInfoProvider {
 }
 
 extension FetchGlucoseManager {
+    /// The same manager-reported sensor expiration used by the iPhone and Watch.
+    /// Never estimates a sensor lifetime for sources without a known end date.
+    var sensorExpiresAt: Date? {
+        if let sim = glucoseSource as? GlucoseSimulatorSource {
+            return sim.simulatedSensorExpiresAt
+        }
+        if let source = glucoseSource as? AppGroupSource {
+            return source.xDrip4iOSCGMState.value?.lifecycleEnd
+        }
+
+        switch cgmManager {
+        case let g7 as G7CGMManager:
+            // Once a G7 enters grace period, `sensorExpiresAt` is in the past
+            // and would collapse the bobble countdown to "<1m" while the arc
+            // (driven by lifecycle.percentComplete against `sensorEndsAt`) is
+            // still mid-progress. Fall back to `sensorEndsAt` so bobble and
+            // arc agree, and the user sees grace-period time remaining.
+            if let exp = g7.sensorExpiresAt, exp > Date.now {
+                return exp
+            }
+            return g7.sensorEndsAt ?? g7.sensorExpiresAt
+
+        case let g6 as G6SensorKit.G6CGMManager:
+            return g6.state.sensorExpirationDate
+
+        case let libreTransmitter as LibreTransmitterManagerV3:
+            return libreTransmitter.sensorInfoObservable.expiresAt
+
+        case let libreLoop as LibreLoopCGMManager:
+            if case let .active(remaining, _) = libreLoop.sensorLifecycle, remaining > 0 {
+                return Date().addingTimeInterval(remaining)
+            }
+            // Warmup / initializing / expired: no meaningful expiry yet.
+            return nil
+
+        case let eversense as EversenseCGMManager:
+            return eversense.state.expiresAt
+
+        case let accuChek as AccuChekCgmManager:
+            return accuChek.state.cgmEndTime
+
+        case let syai as SyaiCGMManager:
+            return syai.sensorExpirationDate
+
+        default:
+            return nil
+        }
+    }
+
     func updateGlucoseSource(cgmGlucoseSourceType: CGMType, cgmGlucosePluginId: String) {
         updateGlucoseSource(cgmGlucoseSourceType: cgmGlucoseSourceType, cgmGlucosePluginId: cgmGlucosePluginId, newManager: nil)
     }

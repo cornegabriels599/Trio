@@ -32,6 +32,8 @@ import WidgetKit
     var lastLoopTime: String? = "--"
     /// When the phone last looped; the watch ages it itself.
     var lastLoopDate: Date?
+    var reservoir: Decimal?
+    var sensorExpiresAt: Date?
     var overridePresets: [OverridePresetWatch] = []
     var tempTargetPresets: [TempTargetPresetWatch] = []
     var snoozeUntilDate: Date = .distantPast
@@ -712,6 +714,9 @@ import WidgetKit
 
     /// Updates the UI properties
     private func processRawDataForWatchState(_ message: [String: Any]) {
+        reservoir = WatchDeviceStatusFormatter.reservoirUnits(from: message[WatchMessageKeys.reservoir])
+        sensorExpiresAt = WatchDeviceStatusFormatter.sensorExpiration(from: message[WatchMessageKeys.sensorExpiresAt])
+
         if let timestamp = message[WatchMessageKeys.date] as? TimeInterval {
             lastWatchStateUpdate = timestamp
         }
