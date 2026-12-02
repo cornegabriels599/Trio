@@ -72,7 +72,8 @@ enum WatchMessageKeys {
 /// Shared formatting for the device-status row. Does not calculate doses or
 /// infer sensor lifetimes; all values originate from the iPhone's device data.
 enum WatchDeviceStatusFormatter {
-    static let reservoirAboveMaximum: Decimal = 0xDEAD_BEEF
+    // Watch arm64_32 uses 32-bit Int literals; construct this marker via UInt64.
+    static let reservoirAboveMaximum = Decimal(UInt64(0xDEAD_BEEF))
 
     static func reservoirUnits(from rawValue: Any?) -> Decimal? {
         guard let units = rawValue as? NSNumber,

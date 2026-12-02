@@ -272,6 +272,7 @@ jobs:
 
       - name: Validate Watch device status formatting
         run: |
+          xcrun swiftc -sdk "$(xcrun --sdk watchos --show-sdk-path)" -target arm64_32-apple-watchos10.0 -typecheck Trio/Sources/Models/WatchMessageKeys.swift
           swiftc Trio/Sources/Models/WatchMessageKeys.swift scripts/test_watch_device_status.swift -o "$RUNNER_TEMP/watch-device-status-checks"
           "$RUNNER_TEMP/watch-device-status-checks"
 
