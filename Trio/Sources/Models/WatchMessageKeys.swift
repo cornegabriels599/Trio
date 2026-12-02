@@ -1,3 +1,5 @@
+import Foundation
+
 enum WatchMessageKeys {
     // Request/Response Keys
     static let date = "date"
@@ -38,6 +40,8 @@ enum WatchMessageKeys {
     static let iob = "iob"
     static let cob = "cob"
     static let lastLoopTime = "lastLoopTime"
+    static let reservoir = "reservoir"
+    static let sensorExpiresAt = "sensorExpiresAt"
     static let glucoseValues = "glucoseValues"
     static let minYAxisValue = "minYAxisValue"
     static let maxYAxisValue = "maxYAxisValue"
@@ -63,4 +67,57 @@ enum WatchMessageKeys {
     static let forecastConeMin = "forecastConeMin"
     static let forecastConeMax = "forecastConeMax"
     static let forecastLines = "forecastLines"
+}
+
+/// Shared formatting for the device-status row. Does not calculate doses or
+/// infer sensor lifetimes; all values originate from the iPhone's device data.
+enum WatchDeviceStatusFormatter {
+    static let reservoirAboveMaximum: Decimal = 0xDEAD_BEEF
+
+    static func reservoirUnits(from rawValue: Any?) -> Decimal? {
+        guard let units = rawValue as? NSNumber,
+              units.doubleValue.isFinite, units.doubleValue >= 0 else { return nil }
+        return units.decimalValue
+    }
+
+    static func sensorExpiration(from rawValue: Any?) -> Date? {
+        guard let timestamp = rawValue as? TimeInterval,
+              timestamp.isFinite, timestamp > 0 else { return nil }
+        return Date(timeIntervalSince1970: timestamp)
+    }
+
+    static func reservoirText(_ units: Decimal?) -> String {
+        guard let units, !units.isNaN, units >= 0 else { return "--" }
+        let unit = String(localized: "U", comment: "Insulin unit")
+        if units == reservoirAboveMaximum { return "50+ " + unit }
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .decimal
+        formatter.maximumFractionDigits = 0
+        guard let amount = formatter.string(from: NSDecimalNumber(decimal: units)) else { return "--" }
+        return amount + " " + unit
+    }
+
+    static func sensorRemainingText(until expiresAt: Date?, now: Date) -> String {
+        guard let expiresAt else { return "--" }
+        let remaining = expiresAt.timeIntervalSince(now)
+        guard remaining.isFinite else { return "--" }
+        guard remaining > 0 else { return String(localized: "Expired", comment: "Sensor has expired") }
+        let totalMinutes = Int(min(remaining / 60, Double(Int.max / 2)))
+        let days = totalMinutes / (60 * 24)
+        let hours = (totalMinutes / 60) % 24
+        let minutes = totalMinutes % 60
+        let d = String(localized: "d", comment: "Abbreviation for Days")
+        let h = String(localized: "h", comment: "Abbreviation for Hours")
+        let m = String(localized: "m", comment: "Abbreviation for Minutes")
+        if days > 0, hours > 0 { return "\(days)\(d) \(hours)\(h)" }
+        if days > 0 { return "\(days)\(d)" }
+        if hours > 0 { return "\(hours)\(h)" }
+        if minutes > 0 { return "\(minutes)\(m)" }
+        return "<1" + m
+    }
+
+    static func isStale(lastUpdate: TimeInterval?, now: Date) -> Bool {
+        guard let lastUpdate, lastUpdate.isFinite else { return true }
+        return now.timeIntervalSince1970 - lastUpdate > 5 * 60
+    }
 }

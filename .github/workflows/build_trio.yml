@@ -270,6 +270,11 @@ jobs:
       - name: Apply app flavor
         run: bash .github/scripts/apply_app_flavor.sh "${{ env.TARGET_BRANCH }}"
 
+      - name: Validate Watch device status formatting
+        run: |
+          swiftc Trio/Sources/Models/WatchMessageKeys.swift scripts/test_watch_device_status.swift -o "$RUNNER_TEMP/watch-device-status-checks"
+          "$RUNNER_TEMP/watch-device-status-checks"
+
       # Optional: silence the startup warning shown on builds made from a branch other
       # than main. Off unless you deliberately set the repository variable
       # DEV_BRANCH_WARNING_DISABLED to true (Settings > Secrets and variables > Actions

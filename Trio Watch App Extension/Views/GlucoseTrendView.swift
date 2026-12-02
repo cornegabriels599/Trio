@@ -115,7 +115,7 @@ struct GlucoseTrendView: View {
     }
 
     var body: some View {
-        VStack {
+        VStack(spacing: 2) {
             ZStack {
                 Circle()
                     .stroke(statusColor(for: state.lastLoopTime), lineWidth: lineWidth)
@@ -146,7 +146,7 @@ struct GlucoseTrendView: View {
                 }
             }
 
-            Spacer()
+            Spacer(minLength: 2)
 
             Text(
                 isWatchStateDated ?
@@ -157,8 +157,50 @@ struct GlucoseTrendView: View {
             .font(.system(size: minutesAgoFontSize))
             .fontWidth(isWatchStateDated ? .expanded : .standard)
 
-            Spacer()
+            TimelineView(.periodic(from: .now, by: 60)) { context in
+                let stale = isWatchStateDated || WatchDeviceStatusFormatter.isStale(
+                    lastUpdate: state.lastWatchStateUpdate,
+                    now: context.date
+                )
+                HStack(spacing: 10) {
+                    Label(stale ? "--" : WatchDeviceStatusFormatter.reservoirText(state.reservoir), systemImage: "cross.vial.fill")
+                        .foregroundStyle(stale ? Color.secondary : reservoirColor)
+                        .accessibilityLabel(Text("Pump insulin remaining"))
+                        .accessibilityValue(Text(stale ? "--" : WatchDeviceStatusFormatter.reservoirText(state.reservoir)))
+                    Label(
+                        stale ? "--" : WatchDeviceStatusFormatter.sensorRemainingText(until: state.sensorExpiresAt, now: context.date),
+                        systemImage: "sensor.tag.radiowaves.forward.fill"
+                    )
+                    .foregroundStyle(stale ? Color.secondary : sensorColor(at: context.date))
+                    .accessibilityLabel(Text("Sensor time remaining"))
+                    .accessibilityValue(Text(stale ? "--" : WatchDeviceStatusFormatter.sensorRemainingText(
+                        until: state.sensorExpiresAt,
+                        now: context.date
+                    )))
+                }
+                .font(.system(size: minutesAgoFontSize))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            }
+
+            Spacer(minLength: 2)
 
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var reservoirColor: Color {
+        guard let units = state.reservoir, !units.isNaN, units >= 0 else { return .secondary }
+        if units <= 10 { return .loopRed }
+        if units <= 30 { return .orange }
+        return .insulin
+    }
+
+    private func sensorColor(at date: Date) -> Color {
+        guard let expiresAt = state.sensorExpiresAt else { return .secondary }
+        let remaining = expiresAt.timeIntervalSince(date)
+        if remaining <= 0 { return .loopRed }
+        if remaining <= 24 * 60 * 60 { return .orange }
+        return .secondary
     }
 }

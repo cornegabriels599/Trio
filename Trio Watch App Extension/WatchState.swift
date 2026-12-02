@@ -25,6 +25,8 @@ import WatchConnectivity
     var cob: String? = "--"
     var iob: String? = "--"
     var lastLoopTime: String? = "--"
+    var reservoir: Decimal?
+    var sensorExpiresAt: Date?
     var overridePresets: [OverridePresetWatch] = []
     var tempTargetPresets: [TempTargetPresetWatch] = []
 
@@ -449,6 +451,9 @@ import WatchConnectivity
         Task {
             await WatchLogger.shared.log("Processing raw WatchState data with keys: \(message.keys.joined(separator: ", "))")
         }
+
+        reservoir = WatchDeviceStatusFormatter.reservoirUnits(from: message[WatchMessageKeys.reservoir])
+        sensorExpiresAt = WatchDeviceStatusFormatter.sensorExpiration(from: message[WatchMessageKeys.sensorExpiresAt])
 
         if let timestamp = message[WatchMessageKeys.date] as? TimeInterval {
             lastWatchStateUpdate = timestamp

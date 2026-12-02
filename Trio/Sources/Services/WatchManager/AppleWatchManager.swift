@@ -27,6 +27,7 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
     @Injected() private var bolusCalculationManager: BolusCalculationManager!
     @Injected() private var iobService: IOBService!
     @Injected() private var notificationsManager: UserNotificationsManager!
+    @Injected() private var fetchGlucoseManager: FetchGlucoseManager!
 
     private var units: GlucoseUnits = .mgdL
     private var glucoseColorScheme: GlucoseColorScheme = .staticColor
@@ -58,6 +59,19 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
         }
         broadcaster.register(SettingsObserver.self, observer: self)
         broadcaster.register(PumpSettingsObserver.self, observer: self)
+        broadcaster.register(PumpReservoirObserver.self, observer: self)
+
+        // Clear removed devices and refresh lifecycle information even when no
+        // new glucose value arrives (for example during sensor warmup).
+        apsManager.pumpDisplayState
+            .receive(on: queue)
+            .sink { [weak self] _ in self?.refreshDeviceStatus() }
+            .store(in: &subscriptions)
+        fetchGlucoseManager.cgmProgressHighlight
+            .combineLatest(fetchGlucoseManager.cgmDisplayState)
+            .receive(on: queue)
+            .sink { [weak self] _ in self?.refreshDeviceStatus() }
+            .store(in: &subscriptions)
 
         // Observer for OrefDetermination and adjustments
         coreDataPublisher =
@@ -93,6 +107,15 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
             .store(in: &subscriptions)
 
         registerHandlers()
+    }
+
+    private func refreshDeviceStatus() {
+        guard let session, session.activationState == .activated,
+              session.isPaired, session.isWatchAppInstalled, session.isReachable else { return }
+        Task {
+            let state = await setupWatchState()
+            await sendDataToWatch(state)
+        }
     }
 
     private func registerHandlers() {
@@ -184,6 +207,13 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
             return WatchState(date: Date())
         }
         do {
+            let reservoir: Decimal?
+            if apsManager.pumpDisplayState.value != nil {
+                reservoir = await fileStorage.retrieveAsync(OpenAPS.Monitor.reservoir, as: Decimal.self)
+            } else {
+                reservoir = nil
+            }
+            let sensorExpiresAt = await MainActor.run { self.fetchGlucoseManager.sensorExpiresAt }
             let context = CoreDataStack.shared.newTaskContext()
             context.name = "setupWatchState"
 
@@ -207,6 +237,8 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
 
             return await context.perform {
                 var watchState = WatchState(date: Date())
+                watchState.reservoir = reservoir
+                watchState.sensorExpiresAt = sensorExpiresAt
 
                 // Set lastLoopDate
                 let lastLoopMinutes = Int((Date().timeIntervalSince(self.apsManager.lastLoopDate) - 30) / 60) + 1
@@ -517,6 +549,9 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
             WatchMessageKeys.iob: state.iob ?? "",
             WatchMessageKeys.cob: state.cob ?? "",
             WatchMessageKeys.lastLoopTime: state.lastLoopTime ?? "",
+            // Explicit unavailable values clear a removed pump/sensor on the Watch.
+            WatchMessageKeys.reservoir: NSDecimalNumber(decimal: state.reservoir ?? -1),
+            WatchMessageKeys.sensorExpiresAt: state.sensorExpiresAt?.timeIntervalSince1970 ?? 0,
             WatchMessageKeys.glucoseValues: state.glucoseValues.map { value in
                 [
                     "glucose": value.glucose,
@@ -1085,7 +1120,11 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
 }
 
 // TODO: - is there a better approach than setting up the watch state every time a setting has changed?
-extension BaseWatchManager: SettingsObserver, PumpSettingsObserver {
+extension BaseWatchManager: SettingsObserver, PumpSettingsObserver, PumpReservoirObserver {
+    func pumpReservoirDidChange(_: Decimal) {
+        refreshDeviceStatus()
+    }
+
     // to update maxBolus
     func pumpSettingsDidChange(_: PumpSettings) {
         // Skip if no watch is paired or app not installed
