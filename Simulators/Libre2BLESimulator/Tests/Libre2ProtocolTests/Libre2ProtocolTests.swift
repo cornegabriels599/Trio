@@ -1,6 +1,6 @@
 import Foundation
-import Testing
 @testable import Libre2Protocol
+import Testing
 
 @Suite struct Libre2ProtocolTests {
     @Test func simulatorIdentityPassesStockDriverClassification() {
@@ -54,9 +54,9 @@ import Testing
         #expect(packet.count == 363)
         #expect(packet.first == 0x28)
         #expect(packet.last == 0x29)
-        #expect(packet.subdata(in: 5..<13) == Libre2Profile.sensorUID)
+        #expect(packet.subdata(in: 5 ..< 13) == Libre2Profile.sensorUID)
 
-        let fram = packet.subdata(in: 18..<362)
+        let fram = packet.subdata(in: 18 ..< 362)
         #expect(Libre2Codec.libreFRAMHasValidCRCs(fram))
         #expect(fram[4] == 0x03)
         #expect(fram[26] == 1)
@@ -76,14 +76,14 @@ import Testing
         let packet = try Libre2Codec.makePacket(
             glucoseMGDL: 123,
             trend: .rising,
-            ageMinutes: 1_234,
+            ageMinutes: 1234,
             sequence: 0x1234
         )
         #expect(packet.count == 46)
         let plaintext = try Libre2Codec.decrypt(packet: packet)
         #expect(plaintext.count == 44)
         #expect(Libre2Codec.crcIsValid(plaintext))
-        #expect(Libre2Codec.age(from: plaintext) == 1_234)
+        #expect(Libre2Codec.age(from: plaintext) == 1234)
         #expect(Libre2Codec.newestRawGlucose(from: plaintext) == Libre2Codec.rawGlucose(forMGDL: 123))
     }
 

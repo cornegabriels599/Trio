@@ -45,7 +45,8 @@ public enum MiaoMiaoCompatibility {
             return .visibleRow
         }
         if name.hasPrefix("abbott")
-            || preselectedSensorMAC.map({ name.contains($0.lowercased()) }) == true {
+            || preselectedSensorMAC.map({ name.contains($0.lowercased()) }) == true
+        {
             return .hiddenRequiresSetup
         }
         return .ignored
@@ -141,13 +142,13 @@ public enum Libre2Codec {
         packet[2] = 0x6B
         packet[3] = UInt8(truncatingIfNeeded: ageMinutes)
         packet[4] = UInt8(truncatingIfNeeded: ageMinutes >> 8)
-        packet.replaceSubrange(5..<13, with: sensorUID)
+        packet.replaceSubrange(5 ..< 13, with: sensorUID)
         packet[13] = 100
         packet[14] = 0x00
         packet[15] = 0x34
         packet[16] = 0x00
         packet[17] = 0x01
-        packet.replaceSubrange(18..<362, with: fram)
+        packet.replaceSubrange(18 ..< 362, with: fram)
         packet[362] = 0x29
         return packet
     }
@@ -162,11 +163,11 @@ public enum Libre2Codec {
         fram[26] = 1 // next trend block
         fram[27] = 1 // next history block
 
-        for index in 0..<16 {
+        for index in 0 ..< 16 {
             let value = glucoseMGDL - trend.deltaPerMinute * Double(index)
             writeFRAMMeasurement(into: &fram, offset: 28 + index * 6, glucoseMGDL: value)
         }
-        for index in 0..<32 {
+        for index in 0 ..< 32 {
             let value = glucoseMGDL - trend.deltaPerMinute * Double((index + 1) * 15)
             writeFRAMMeasurement(into: &fram, offset: 124 + index * 6, glucoseMGDL: value)
         }
@@ -182,15 +183,15 @@ public enum Libre2Codec {
         writeBits(into: &fram, byteOffset: 336, bitOffset: 8, bitCount: 14, value: 6500)
         writeBits(into: &fram, byteOffset: 336, bitOffset: 52, bitCount: 12, value: 266)
 
-        applyCRC(to: &fram, range: 0..<24)
-        applyCRC(to: &fram, range: 24..<320)
-        applyCRC(to: &fram, range: 320..<344)
+        applyCRC(to: &fram, range: 0 ..< 24)
+        applyCRC(to: &fram, range: 24 ..< 320)
+        applyCRC(to: &fram, range: 320 ..< 344)
         return fram
     }
 
     public static func libreFRAMHasValidCRCs(_ fram: Data) -> Bool {
         guard fram.count == 344 else { return false }
-        return [0..<24, 24..<320, 320..<344].allSatisfy { range in
+        return [0 ..< 24, 24 ..< 320, 320 ..< 344].allSatisfy { range in
             let section = fram.subdata(in: range)
             let enclosed = UInt16(section[0]) << 8 | UInt16(section[1])
             return enclosed == crc16(Array(section.dropFirst(2)), seed: 0xFFFF)
@@ -209,7 +210,7 @@ public enum Libre2Codec {
         guard sensorUID.count >= 6 else { throw Libre2ProtocolError.invalidUID }
 
         var plaintext = Data(repeating: 0, count: 44)
-        for index in 0..<10 {
+        for index in 0 ..< 10 {
             let minutesAgo = index < 7 ? Double(index) : Double((index - 6) * 15)
             let historicalGlucose = glucoseMGDL - trend.deltaPerMinute * minutesAgo
             let raw = rawGlucose(forMGDL: historicalGlucose)
@@ -340,14 +341,16 @@ public enum Libre2Codec {
         let temperatureFactor = pow(1.045, 32.5 - temperature)
         let table1 = 0.75
         let table2 = 0.0377442
-        let raw = (((glucose * table2 + table1) / temperatureFactor)
-            * (Libre2Profile.calibrationI4 - Libre2Profile.calibrationI3) / 65.0)
+        let raw = (
+            ((glucose * table2 + table1) / temperatureFactor)
+                * (Libre2Profile.calibrationI4 - Libre2Profile.calibrationI3) / 65.0
+        )
             + Libre2Profile.calibrationI3
         return min(0x3FFF, max(1, Int(raw.rounded())))
     }
 
     private static func calibratedTemperature(rawTemperature: Double, adjustment: Double) -> Double {
-        let resistance = rawTemperature * 72_500 / (adjustment + Libre2Profile.calibrationI6) - 1_000
+        let resistance = rawTemperature * 72500 / (adjustment + Libre2Profile.calibrationI6) - 1000
         let logR = log(resistance)
         let d = pow(logR, 3) * 0.00000005283566
             + pow(logR, 2) * 0.0000007061775
@@ -368,7 +371,7 @@ public enum Libre2Codec {
         value |= UInt32((abs(adjustment) >> 2) & 0x1F) << 26
         if adjustment < 0 { value |= 1 << 31 }
         let offset = index * 4
-        for byte in 0..<4 {
+        for byte in 0 ..< 4 {
             data[offset + byte] = UInt8(truncatingIfNeeded: value >> UInt32(byte * 8))
         }
     }
@@ -401,7 +404,7 @@ public enum Libre2Codec {
         bitCount: Int,
         value: Int
     ) {
-        for index in 0..<bitCount {
+        for index in 0 ..< bitCount {
             let absoluteBit = byteOffset * 8 + bitOffset + index
             let byte = absoluteBit / 8
             let bit = absoluteBit % 8
@@ -415,7 +418,7 @@ public enum Libre2Codec {
     }
 
     private static func applyCRC(to data: inout Data, range: Range<Int>) {
-        let crc = crc16(Array(data[(range.lowerBound + 2)..<range.upperBound]), seed: 0xFFFF)
+        let crc = crc16(Array(data[(range.lowerBound + 2) ..< range.upperBound]), seed: 0xFFFF)
         data[range.lowerBound] = UInt8(truncatingIfNeeded: crc >> 8)
         data[range.lowerBound + 1] = UInt8(truncatingIfNeeded: crc)
     }
@@ -425,7 +428,7 @@ public enum Libre2Codec {
     private static func streamKey(uid: Data, x: UInt16, y: UInt16) -> [UInt8] {
         var words = processCrypto(prepareVariables(uid: uid, x: x, y: y))
         var key: [UInt8] = []
-        for _ in 0..<8 {
+        for _ in 0 ..< 8 {
             key += words.flatMap { [low($0), high($0)] }
             words = processCrypto(words)
         }
@@ -472,7 +475,7 @@ public enum Libre2Codec {
             crc = (crc >> 8) ^ crcTable[Int((crc ^ UInt16(byte)) & 0xFF)]
         }
         var reversed: UInt16 = 0
-        for _ in 0..<16 {
+        for _ in 0 ..< 16 {
             reversed = reversed << 1 | crc & 1
             crc >>= 1
         }
@@ -483,9 +486,9 @@ public enum Libre2Codec {
         crc16(bytes, seed: 0xFFFF)
     }
 
-    private static let crcTable: [UInt16] = (0..<256).map { value in
+    private static let crcTable: [UInt16] = (0 ..< 256).map { value in
         var crc = UInt16(value)
-        for _ in 0..<8 {
+        for _ in 0 ..< 8 {
             crc = crc & 1 == 1 ? (crc >> 1) ^ 0x8408 : crc >> 1
         }
         return crc

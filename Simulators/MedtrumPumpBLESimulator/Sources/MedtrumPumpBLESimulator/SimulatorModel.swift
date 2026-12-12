@@ -219,7 +219,7 @@ extension SimulatorModel: CBPeripheralManagerDelegate {
         }
     }
 
-    nonisolated func peripheralManagerDidStartAdvertising(_ peripheral: CBPeripheralManager, error: Error?) {
+    nonisolated func peripheralManagerDidStartAdvertising(_: CBPeripheralManager, error: Error?) {
         Task { @MainActor in
             isAdvertising = error == nil
             appendLog(error.map { "Advertising failed: \($0.localizedDescription)" } ?? "Advertising started")
@@ -227,8 +227,8 @@ extension SimulatorModel: CBPeripheralManagerDelegate {
     }
 
     nonisolated func peripheralManager(
-        _ peripheral: CBPeripheralManager,
-        didAdd service: CBService,
+        _: CBPeripheralManager,
+        didAdd _: CBService,
         error: Error?
     ) {
         Task { @MainActor in
@@ -237,7 +237,7 @@ extension SimulatorModel: CBPeripheralManagerDelegate {
     }
 
     nonisolated func peripheralManager(
-        _ peripheral: CBPeripheralManager,
+        _: CBPeripheralManager,
         central: CBCentral,
         didSubscribeTo characteristic: CBCharacteristic
     ) {
@@ -248,8 +248,8 @@ extension SimulatorModel: CBPeripheralManagerDelegate {
     }
 
     nonisolated func peripheralManager(
-        _ peripheral: CBPeripheralManager,
-        central: CBCentral,
+        _: CBPeripheralManager,
+        central _: CBCentral,
         didUnsubscribeFrom characteristic: CBCharacteristic
     ) {
         Task { @MainActor in
@@ -301,7 +301,7 @@ extension SimulatorModel: CBPeripheralManagerDelegate {
         }
     }
 
-    nonisolated func peripheralManagerIsReady(toUpdateSubscribers peripheral: CBPeripheralManager) {
+    nonisolated func peripheralManagerIsReady(toUpdateSubscribers _: CBPeripheralManager) {
         Task { @MainActor in flushUpdates() }
     }
 }
