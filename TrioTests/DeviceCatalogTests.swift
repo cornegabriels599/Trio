@@ -382,6 +382,24 @@ import UIKit
         #expect(machine.apply(.sensorAlreadyStarting) == .confirmed)
     }
 
+    @Test("Libre FRAM still not started after activate is a retry, not a failed confirm")
+    func testLibreActivationStillStartingIsRetryable() {
+        #expect(SensorState.notYetStarted.shouldRetryLibre2ActivationConfirmation)
+        #expect(SensorState.unknown.shouldRetryLibre2ActivationConfirmation)
+        #expect(!SensorState.notYetStarted.isReadyToEnableLibre2Streaming)
+        #expect(SensorState.starting.isReadyToEnableLibre2Streaming)
+        #expect(SensorState.ready.isReadyToEnableLibre2Streaming)
+        #expect(!SensorState.expired.shouldRetryLibre2ActivationConfirmation)
+        #expect(!SensorState.failure.isReadyToEnableLibre2Streaming)
+
+        var machine = Libre2ActivationStateMachine(maximumRetries: 4)
+        _ = machine.apply(.sensorNotYetStarted)
+        _ = machine.apply(.activationAccepted)
+        #expect(machine.apply(.transientReadFailure) == .retrying(attempt: 1))
+        #expect(machine.apply(.transientReadFailure) == .retrying(attempt: 2))
+        #expect(machine.apply(.confirmationSucceeded) == .confirmed)
+    }
+
     @Test("Libre activation retry exhaustion requests another scan") func testLibreActivationRetryExhaustion() {
         var machine = Libre2ActivationStateMachine(maximumRetries: 2)
         _ = machine.apply(.activationAccepted)
