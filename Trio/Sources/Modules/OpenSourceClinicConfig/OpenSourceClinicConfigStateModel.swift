@@ -14,23 +14,55 @@ extension OpenSourceClinicConfigModule {
         override func subscribe() {
             url = UserDefaults.standard.string(forKey: OpenSourceClinicConfig.Keys.url)
                 ?? OpenSourceClinicConfig.Defaults.url
-            if case .success(let value) = provider.keychain.getValue(String.self, forKey: OpenSourceClinicConfig.Keys.token) {
-                token = value ?? ""
-            }
+            token = OpenSourceClinicConfig.storedToken(in: provider.keychain)
             isEnabled = UserDefaults.standard.bool(forKey: OpenSourceClinicConfig.Keys.isEnabled)
-            syncInterval = UserDefaults.standard.double(forKey: OpenSourceClinicConfig.Keys.syncInterval)
-            if syncInterval == 0 { syncInterval = OpenSourceClinicConfig.Defaults.syncInterval }
+            syncInterval = OpenSourceClinicConfig.syncInterval
             lastSyncDate = provider.openSourceClinicManager.lastSyncDate
+
+            $url
+                .dropFirst()
+                .removeDuplicates()
+                .sink { [weak self] _ in self?.save() }
+                .store(in: &lifetime)
+            $token
+                .dropFirst()
+                .removeDuplicates()
+                .sink { [weak self] _ in
+                    self?.save()
+                    self?.provider.openSourceClinicManager.configurationDidChange()
+                }
+                .store(in: &lifetime)
+            $isEnabled
+                .dropFirst()
+                .removeDuplicates()
+                .sink { [weak self] enabled in
+                    guard let self else { return }
+                    self.save()
+                    self.provider.openSourceClinicManager.configurationDidChange()
+                    if enabled {
+                        Task { await self.provider.openSourceClinicManager.syncAll() }
+                    }
+                }
+                .store(in: &lifetime)
+            $syncInterval
+                .dropFirst()
+                .removeDuplicates()
+                .sink { [weak self] _ in
+                    self?.save()
+                    self?.provider.openSourceClinicManager.configurationDidChange()
+                }
+                .store(in: &lifetime)
         }
 
         func save() {
             UserDefaults.standard.set(url, forKey: OpenSourceClinicConfig.Keys.url)
             UserDefaults.standard.set(isEnabled, forKey: OpenSourceClinicConfig.Keys.isEnabled)
             UserDefaults.standard.set(syncInterval, forKey: OpenSourceClinicConfig.Keys.syncInterval)
-            provider.keychain.setValue(token, forKey: OpenSourceClinicConfig.Keys.token)
+            OpenSourceClinicConfig.persistToken(token, in: provider.keychain)
         }
 
         func testConnection() async {
+            save()
             isTesting = true
             testResult = nil
             do {
@@ -46,6 +78,13 @@ extension OpenSourceClinicConfigModule {
             save()
             await provider.openSourceClinicManager.syncAll()
             lastSyncDate = provider.openSourceClinicManager.lastSyncDate
+        }
+
+        func refreshStatus() {
+            lastSyncDate = provider.openSourceClinicManager.lastSyncDate
+            if token.isEmpty {
+                token = OpenSourceClinicConfig.storedToken(in: provider.keychain)
+            }
         }
     }
 }

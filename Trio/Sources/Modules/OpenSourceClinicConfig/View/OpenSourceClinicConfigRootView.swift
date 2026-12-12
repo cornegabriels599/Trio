@@ -32,6 +32,11 @@ extension OpenSourceClinicConfigModule {
                             SecureField("osc_device_...", text: $state.token)
                                 .textContentType(.password)
                                 .autocapitalization(.none)
+                            if !state.token.isEmpty {
+                                Text("Saved token from this device is in use.")
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                            }
                         }
 
                         VStack(alignment: .leading, spacing: 4) {
@@ -97,6 +102,11 @@ extension OpenSourceClinicConfigModule {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Connect Trio to opensource.clinic for AI-powered therapy analysis.")
                                 .font(.footnote)
+                            Text(
+                                "Trio uploads glucose, treatments, IOB/COB, and therapy settings automatically at the interval you choose. You can also tap Sync Now."
+                            )
+                            .font(.footnote)
+                            .foregroundColor(.secondary)
                             Text("Get your API token from the opensource.clinic dashboard under Settings → API Tokens.")
                                 .font(.footnote)
                                 .foregroundColor(.secondary)
@@ -108,7 +118,11 @@ extension OpenSourceClinicConfigModule {
             .background(appState.trioBackgroundColor(for: colorScheme))
             .navigationTitle("opensource.clinic")
             .navigationBarTitleDisplayMode(.automatic)
-            .onAppear(perform: configureView)
+            .onAppear {
+                configureView()
+                state.refreshStatus()
+            }
+            .onDisappear { state.save() }
         }
     }
 }

@@ -71,6 +71,7 @@ extension Notification.Name {
         _ = resolver.resolve(APSManager.self)!
         _ = resolver.resolve(FetchGlucoseManager.self)!
         _ = resolver.resolve(FetchTreatmentsManager.self)!
+        _ = resolver.resolve(OpenSourceClinicManager.self)!
         if settingsManager.settings.useCalendar {
             _ = resolver.resolve(CalendarManager.self)!
         }
