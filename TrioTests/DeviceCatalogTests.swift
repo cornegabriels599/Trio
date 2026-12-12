@@ -458,4 +458,30 @@ import UIKit
         #expect(state.isActive(at: now))
         #expect(state.progress(at: now) == 0)
     }
+
+    @Test("EU Libre 2 and 2 Plus patch prefixes are accepted for Direct NFC")
+    func testEuropeanLibre2PatchPrefixesAreAccepted() {
+        func patch(_ bytes: [UInt8]) -> Data { Data(bytes) }
+
+        #expect(SensorType(patchInfo: patch([0xC5, 0x00, 0x30, 0x01, 0x00, 0x00])) == .libre2)
+        #expect(SensorType(patchInfo: patch([0x9D, 0x08, 0x30, 0x01, 0x9C, 0x16])) == .libre2)
+        // DiaBLE: Libre 2+ EU C6 09 31 01 / 7F 0E 31 01
+        #expect(SensorType(patchInfo: patch([0xC6, 0x09, 0x31, 0x01, 0x00, 0x00])) == .libre2)
+        #expect(SensorType(patchInfo: patch([0x7F, 0x0E, 0x31, 0x01, 0x00, 0x00])) == .libre2)
+        // Unknown first byte, but family 3 / gen 1 / EU region 1
+        #expect(SensorType(patchInfo: patch([0xE9, 0x00, 0x31, 0x01, 0x00, 0x00])) == .libre2)
+    }
+
+    @Test("US, CA, Libre 3 and Gen2 patch prefixes stay rejected")
+    func testUnsupportedLibrePatchPrefixesAreRejected() {
+        func patch(_ bytes: [UInt8]) -> Data { Data(bytes) }
+
+        #expect(SensorType(patchInfo: patch([0x76, 0x00, 0x30, 0x02, 0x00, 0x00])) == .libre2US)
+        #expect(SensorType(patchInfo: patch([0x76, 0x00, 0x30, 0x04, 0x00, 0x00])) == .libre2CA)
+        #expect(SensorType(patchInfo: patch([0x2C, 0x0A, 0x3A, 0x02, 0x00, 0x00])) == .libre2US)
+        // Libre 2+ LA / RU Gen2: family 3 but generation >= 9
+        #expect(SensorType(patchInfo: patch([0x2B, 0x0A, 0x3A, 0x08, 0x00, 0x00])) == .unknown)
+        #expect(SensorType(patchInfo: Data(repeating: 0x00, count: 24)) == .libre3)
+        #expect(SensorType(patchInfo: patch([0xDF, 0x00, 0x00, 0x00, 0x00, 0x00])) == .libre1)
+    }
 }
