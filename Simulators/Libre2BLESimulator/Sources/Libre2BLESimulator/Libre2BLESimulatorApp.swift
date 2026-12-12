@@ -1,8 +1,7 @@
 import Libre2Protocol
 import SwiftUI
 
-@main
-struct Libre2BLESimulatorApp: App {
+@main struct Libre2BLESimulatorApp: App {
     @StateObject private var model = SimulatorModel()
 
     var body: some Scene {
@@ -61,17 +60,22 @@ private struct ContentView: View {
     private var sensorPanel: some View {
         GroupBox("Synthetic Sensor Identity") {
             Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
-                GridRow { Text("Advertised name"); Text(model.localName).textSelection(.enabled) }
-                GridRow { Text("Serial"); Text(model.serial).textSelection(.enabled) }
-                GridRow { Text("UID"); Text(model.sensorUIDHex).monospaced().textSelection(.enabled) }
+                GridRow { Text("Advertised name")
+                    Text(model.localName).textSelection(.enabled) }
+                GridRow { Text("Serial")
+                    Text(model.serial).textSelection(.enabled) }
+                GridRow { Text("UID")
+                    Text(model.sensorUIDHex).monospaced().textSelection(.enabled) }
                 GridRow {
                     Text("Age")
-                    Stepper("\(model.sensorAgeMinutes) minutes", value: $model.sensorAgeMinutes, in: 0...65_535)
+                    Stepper("\(model.sensorAgeMinutes) minutes", value: $model.sensorAgeMinutes, in: 0 ... 65535)
                 }
                 GridRow {
                     Text("State")
-                    Text(model.sensorAgeMinutes < 60 ? "Warmup" :
-                         model.sensorAgeMinutes >= Libre2Profile.maximumAgeMinutes ? "Expired" : "Ready")
+                    Text(
+                        model.sensorAgeMinutes < 60 ? "Warmup" :
+                            model.sensorAgeMinutes >= Libre2Profile.maximumAgeMinutes ? "Expired" : "Ready"
+                    )
                 }
             }
             .padding(.vertical, 6)
@@ -84,7 +88,7 @@ private struct ContentView: View {
                 GridRow {
                     Text("Glucose target")
                     HStack {
-                        Slider(value: $model.glucose, in: 40...350, step: 1)
+                        Slider(value: $model.glucose, in: 40 ... 350, step: 1)
                         Text("\(Int(model.glucose)) mg/dL").frame(width: 92, alignment: .trailing)
                     }
                 }
@@ -100,7 +104,7 @@ private struct ContentView: View {
                     Text("Automatic curve")
                     HStack {
                         Toggle("Sinusoidal curve", isOn: $model.automaticCurve)
-                        Slider(value: $model.curveAmplitude, in: 5...100, step: 5)
+                        Slider(value: $model.curveAmplitude, in: 5 ... 100, step: 5)
                         Text("±\(Int(model.curveAmplitude))").frame(width: 50)
                     }
                 }
@@ -116,13 +120,13 @@ private struct ContentView: View {
                     Stepper(
                         model.dropoutEvery == 0 ? "Disabled" : "Every \(model.dropoutEvery) packets",
                         value: $model.dropoutEvery,
-                        in: 0...20
+                        in: 0 ... 20
                     )
                 }
                 GridRow {
                     Text("Packet interval")
                     HStack {
-                        Slider(value: $model.intervalSeconds, in: 5...300, step: 5) {
+                        Slider(value: $model.intervalSeconds, in: 5 ... 300, step: 5) {
                             Text("Interval")
                         } onEditingChanged: { editing in
                             if !editing { model.restartTimer() }

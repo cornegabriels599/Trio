@@ -1,6 +1,11 @@
 # Medtrum Pump BLE Simulator
 
-Standalone macOS **training peripheral** for exercising Trio's real MedtrumKit central/driver path. It is not a medical device, does not deliver insulin, and contains no `CBCentralManager` code, so it cannot connect to or control a real pump.
+Standalone macOS **training peripheral** for protocol development. It is not a medical device, does not deliver insulin, and contains no `CBCentralManager` code, so it cannot scan for, connect to, or control a real pump.
+
+> **Safety:** Never run pump training near an active production pump. Use a separate
+> training iPhone and Trio installation, keep all real pumps powered off and physically
+> out of BLE range, and close the production pump app. The simulator refuses to advertise
+> until this isolation is explicitly confirmed in its UI.
 
 ## Architecture
 
@@ -37,9 +42,18 @@ The simulator therefore supports the Trio workflows listed above, but it is not 
 
 ## macOS advertisement limitation
 
-`CBPeripheralManager.startAdvertising(_:)` supports `CBAdvertisementDataLocalNameKey` and `CBAdvertisementDataServiceUUIDsKey` for app-supplied advertisements. It does not expose a manufacturer-data input key on macOS. The simulator therefore advertises the explicit local name `MT-SIM` and the authentic Medtrum service UUID.
+`CBPeripheralManager.startAdvertising(_:)` supports `CBAdvertisementDataLocalNameKey` and
+`CBAdvertisementDataServiceUUIDsKey` for app-supplied advertisements. It does not expose
+a manufacturer-data input key on macOS. Stock MedtrumKit requires local name `MT` plus an
+eight-byte manufacturer payload containing the pump serial, device type, and version.
 
-The narrowly guarded MedtrumKit compatibility change recognizes only `MT-SIM` as one of two simulator identities. Real local name `MT` still requires the full eight-byte manufacturer payload, so this path cannot select a normally or malformedly advertised real pump. No Trio app files are modified.
+Consequently, **stock Trio cannot discover or select this Mac peripheral**. The simulator
+uses the explicit local name `MT-SIM` and the authentic Medtrum service UUID for protocol
+development, but there is intentionally no Trio/MedtrumKit compatibility bypass.
+
+End-to-end stock-driver training requires a dedicated BLE peripheral such as an ESP32 or
+nRF52 that can advertise both `MT` and the complete manufacturer payload. Do not change
+the app driver to work around the macOS limitation.
 
 Available identities:
 
@@ -61,10 +75,12 @@ Create a local signed `.app` bundle:
 
 ```sh
 zsh Scripts/build-app.sh
-open ".build/Medtrum Pump Simulator.app"
+open "../Apps/Medtrum Pump Simulator.app"
 ```
 
-The script uses an ad-hoc hardened-runtime signature by default. For an Apple Development signature:
+The script uses an ad-hoc hardened-runtime signature by default and copies the
+bundle to the visible `Simulators/Apps` directory. For an Apple Development
+signature:
 
 ```sh
 SIGN_IDENTITY="Apple Development: Your Name (TEAMID)" zsh Scripts/build-app.sh
@@ -72,16 +88,14 @@ SIGN_IDENTITY="Apple Development: Your Name (TEAMID)" zsh Scripts/build-app.sh
 
 The app bundle includes `NSBluetoothAlwaysUsageDescription`. On first launch, allow Bluetooth access in macOS Privacy & Security.
 
-## Pairing and training
+## Safe protocol development
 
-1. Keep all real Medtrum pumps out of the training area and powered down/out of range.
-2. Launch **Medtrum Pump Simulator** on a Bluetooth-capable Mac.
-3. Select 200U or 300U identity, then press **Start**. Confirm `Advertising: ON`.
-4. On the iPhone, open Trio's Medtrum onboarding.
-5. Enter the exact serial shown by the Mac app and continue.
-6. Start priming. The simulator changes from priming to primed after about three seconds.
-7. Complete activation in Trio. Time sync and basal-profile activation are handled by the simulator.
-8. Exercise bolus, cancel, temp basal, suspend/resume, reservoir/battery, and alarm training. Watch the protocol event log on the Mac.
-9. Press **Reset** between learners. Reset restores an idle training patch. Press **Stop** to end advertising.
+1. Use a separate training iPhone and separate Trio installation.
+2. Keep all real Medtrum pumps powered off and physically out of BLE range.
+3. Close the production pump app.
+4. Launch **Medtrum Pump Simulator** on a Bluetooth-capable Mac.
+5. Read and confirm the isolation checklist before **Start** becomes available.
+6. Use a custom protocol test client if needed; stock Trio will not select the Mac peripheral.
+7. Press **Stop** when finished. Confirmation is cleared each time advertising stops.
 
 Do not use this software to validate dosing safety, real pump behavior, or clinical decisions.

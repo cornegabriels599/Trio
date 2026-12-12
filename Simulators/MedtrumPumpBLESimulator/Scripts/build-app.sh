@@ -4,6 +4,7 @@ set -euo pipefail
 ROOT="${0:A:h:h}"
 CONFIGURATION="${CONFIGURATION:-release}"
 APP="$ROOT/.build/Medtrum Pump Simulator.app"
+VISIBLE_APP="$ROOT/../Apps/Medtrum Pump Simulator.app"
 
 cd "$ROOT"
 swift build -c "$CONFIGURATION"
@@ -20,4 +21,9 @@ cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
 codesign --force --deep --options runtime --sign "${SIGN_IDENTITY:--}" "$APP"
 codesign --verify --deep --strict --verbose=2 "$APP"
 
-print "Built and signed: $APP"
+mkdir -p "${VISIBLE_APP:h}"
+rm -rf "$VISIBLE_APP"
+ditto "$APP" "$VISIBLE_APP"
+codesign --verify --deep --strict --verbose=2 "$VISIBLE_APP"
+
+print "Built and signed: $VISIBLE_APP"

@@ -69,7 +69,10 @@ public final class MedtrumProtocolEngine {
         case .baseFault: state.patchState = .baseFault
         case .reservoirEmpty: state.patchState = .reservoirEmpty
         case .batteryOut: state.patchState = .batteryOut
-        case .none, .lowBattery, .lowReservoir, .expiresSoon:
+        case .expiresSoon,
+             .lowBattery,
+             .lowReservoir,
+             .none:
             if state.patchState.rawValue >= PatchState.active.rawValue {
                 state.patchState = .active
             }
@@ -212,8 +215,7 @@ public final class MedtrumProtocolEngine {
     }
 
     /// Advances priming, bolus, and temporary basal state. Returns true when Trio should be notified.
-    @discardableResult
-    public func advance(to date: Date? = nil) -> Bool {
+    @discardableResult public func advance(to date: Date? = nil) -> Bool {
         let current = date ?? now()
         var changed = false
 
@@ -325,7 +327,7 @@ public final class MedtrumProtocolEngine {
         }
         if mask & 0x02 != 0 {
             let completed = state.bolusStartedAt == nil
-            data.append((completed ? UInt8(0x81) : UInt8(0x01)))
+            data.append(completed ? UInt8(0x81) : UInt8(0x01))
             data.append(UInt16((state.bolusDelivered / 0.05).rounded()).littleEndianData)
         }
         data.append(basalStatusPayload())

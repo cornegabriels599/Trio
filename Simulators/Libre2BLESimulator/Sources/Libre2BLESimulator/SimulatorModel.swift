@@ -113,7 +113,7 @@ final class SimulatorModel: NSObject, ObservableObject, @unchecked Sendable {
                 trend: trend,
                 ageMinutes: sensorAgeMinutes
             )
-            sensorAgeMinutes = min(65_535, sensorAgeMinutes + max(1, Int(intervalSeconds / 60)))
+            sensorAgeMinutes = min(65535, sensorAgeMinutes + max(1, Int(intervalSeconds / 60)))
             pendingChunks += packet.chunked(maximumLength: maximumChunkLength)
             appendLog("Queued 363-byte MiaoMiao packet: \(Int(outputGlucose)) mg/dL, \(trend.rawValue), age \(sensorAgeMinutes)m")
             flushNotifications()
@@ -202,7 +202,7 @@ extension SimulatorModel: CBPeripheralManagerDelegate {
         configureServiceIfPossible()
     }
 
-    func peripheralManager(_ peripheral: CBPeripheralManager, didAdd service: CBService, error: Error?) {
+    func peripheralManager(_: CBPeripheralManager, didAdd service: CBService, error: Error?) {
         if let error {
             appendLog("Failed adding \(service.uuid): \(error.localizedDescription)")
             return
@@ -211,7 +211,7 @@ extension SimulatorModel: CBPeripheralManagerDelegate {
         beginAdvertising()
     }
 
-    func peripheralManagerDidStartAdvertising(_ peripheral: CBPeripheralManager, error: Error?) {
+    func peripheralManagerDidStartAdvertising(_: CBPeripheralManager, error: Error?) {
         if let error {
             isAdvertising = false
             appendLog("Advertising failed: \(error.localizedDescription)")
@@ -223,7 +223,7 @@ extension SimulatorModel: CBPeripheralManagerDelegate {
     }
 
     func peripheralManager(
-        _ peripheral: CBPeripheralManager,
+        _: CBPeripheralManager,
         central: CBCentral,
         didSubscribeTo characteristic: CBCharacteristic
     ) {
@@ -234,9 +234,9 @@ extension SimulatorModel: CBPeripheralManagerDelegate {
     }
 
     func peripheralManager(
-        _ peripheral: CBPeripheralManager,
+        _: CBPeripheralManager,
         central: CBCentral,
-        didUnsubscribeFrom characteristic: CBCharacteristic
+        didUnsubscribeFrom _: CBCharacteristic
     ) {
         subscriberCount = max(0, subscriberCount - 1)
         appendLog("Central \(central.identifier.uuidString) unsubscribed")
@@ -245,7 +245,8 @@ extension SimulatorModel: CBPeripheralManagerDelegate {
     func peripheralManager(_ peripheral: CBPeripheralManager, didReceiveWrite requests: [CBATTRequest]) {
         for request in requests {
             guard request.characteristic.uuid == CBUUID(string: Libre2Profile.writeUUID),
-                  let value = request.value else {
+                  let value = request.value
+            else {
                 peripheral.respond(to: request, withResult: .requestNotSupported)
                 continue
             }
@@ -275,7 +276,7 @@ extension SimulatorModel: CBPeripheralManagerDelegate {
         }
     }
 
-    func peripheralManagerIsReady(toUpdateSubscribers peripheral: CBPeripheralManager) {
+    func peripheralManagerIsReady(toUpdateSubscribers _: CBPeripheralManager) {
         appendLog("Notification queue ready")
         flushNotifications()
     }
@@ -284,7 +285,7 @@ extension SimulatorModel: CBPeripheralManagerDelegate {
 private extension Data {
     func chunked(maximumLength: Int) -> [Data] {
         stride(from: 0, to: count, by: maximumLength).map {
-            subdata(in: $0..<Swift.min($0 + maximumLength, count))
+            subdata(in: $0 ..< Swift.min($0 + maximumLength, count))
         }
     }
 }

@@ -1,7 +1,6 @@
 import SwiftUI
 
-@main
-struct MedtrumPumpBLESimulatorApp: App {
+@main struct MedtrumPumpBLESimulatorApp: App {
     @StateObject private var model = SimulatorModel()
 
     var body: some Scene {

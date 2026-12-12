@@ -104,14 +104,14 @@ public struct MedtrumResponse: Equatable {
     }
 }
 
-extension FixedWidthInteger {
-    public var littleEndianData: Data {
+public extension FixedWidthInteger {
+    var littleEndianData: Data {
         withUnsafeBytes(of: littleEndian) { Data($0) }
     }
 }
 
-extension Data {
-    public func littleEndianInteger<T: FixedWidthInteger>(at offset: Int, as: T.Type = T.self) -> T? {
+public extension Data {
+    func littleEndianInteger<T: FixedWidthInteger>(at offset: Int, as _: T.Type = T.self) -> T? {
         guard offset >= 0, count >= offset + MemoryLayout<T>.size else { return nil }
         return self[offset ..< offset + MemoryLayout<T>.size].enumerated().reduce(0) {
             $0 | (T($1.element) << T($1.offset * 8))
