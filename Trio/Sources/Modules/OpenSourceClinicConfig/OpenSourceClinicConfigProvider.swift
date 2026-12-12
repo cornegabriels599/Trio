@@ -7,7 +7,7 @@ extension OpenSourceClinicConfigModule {
 
         func testConnection(url: String, token: String) async throws {
             UserDefaults.standard.set(url, forKey: OpenSourceClinicConfig.Keys.url)
-            UserDefaults.standard.set(token, forKey: OpenSourceClinicConfig.Keys.token)
+            OpenSourceClinicConfig.persistToken(token, in: keychain)
             try await openSourceClinicManager.testConnection()
         }
     }

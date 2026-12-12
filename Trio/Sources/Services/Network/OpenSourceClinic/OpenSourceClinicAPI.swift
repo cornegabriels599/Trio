@@ -83,31 +83,58 @@ class OpenSourceClinicAPI {
         try await execute(request)
     }
 
+    // MARK: - Connection check
+
+    func testConnection(baseURL: URL, token: String) async throws {
+        let request = try buildRequest(
+            baseURL: baseURL,
+            path: "/api/v1/trio/sync",
+            token: token,
+            body: nil,
+            method: "GET"
+        )
+        try await execute(request, allowMethodNotAllowed: true)
+    }
+
     // MARK: - Private
 
-    private func buildRequest(baseURL: URL, path: String, token: String, body: Data) throws -> URLRequest {
+    private func buildRequest(
+        baseURL: URL,
+        path: String,
+        token: String,
+        body: Data?,
+        method: String = "POST"
+    ) throws -> URLRequest {
         guard let url = URL(string: path, relativeTo: baseURL) else {
             throw APIError.invalidURL
         }
         var request = URLRequest(url: url)
-        request.httpMethod = "POST"
+        request.httpMethod = method
         request.addValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.addValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = body
-        request.timeoutInterval = 30
+        request.timeoutInterval = method == "GET" ? 10 : 30
         return request
     }
 
-    private func execute(_ request: URLRequest) async throws {
+    private func execute(_ request: URLRequest, allowMethodNotAllowed: Bool = false) async throws {
         do {
             let (_, response) = try await session.data(for: request)
             guard let httpResponse = response as? HTTPURLResponse else {
                 throw APIError.networkError(URLError(.badServerResponse))
             }
             switch httpResponse.statusCode {
-            case 200 ..< 300: return
-            case 401: throw APIError.unauthorized
-            default: throw APIError.badStatusCode(httpResponse.statusCode)
+            case 200 ..< 300:
+                return
+            case 401,
+                 403:
+                throw APIError.unauthorized
+            case 404,
+                 405:
+                if allowMethodNotAllowed { return }
+                throw APIError.badStatusCode(httpResponse.statusCode)
+            default:
+                throw APIError.badStatusCode(httpResponse.statusCode)
             }
         } catch let error as APIError {
             throw error
@@ -130,7 +157,12 @@ struct TrioSyncPayload: Encodable {
     let autotune: AutotunePayload?
 
     enum CodingKeys: String, CodingKey {
-        case device, timestamp, glucose, preferences, treatments, autotune
+        case device
+        case timestamp
+        case glucose
+        case preferences
+        case treatments
+        case autotune
         case therapyProfile = "therapy_profile"
         case deviceStatus = "device_status"
     }
@@ -143,7 +175,9 @@ struct DeviceInfo: Encodable {
     let osVersion: String
 
     enum CodingKeys: String, CodingKey {
-        case app, version, os
+        case app
+        case version
+        case os
         case osVersion = "os_version"
     }
 }
@@ -169,7 +203,10 @@ struct TherapyProfilePayload: Encodable {
     let maxBasal: Decimal
 
     enum CodingKeys: String, CodingKey {
-        case dia, basal, isf, targets
+        case dia
+        case basal
+        case isf
+        case targets
         case carbRatio = "carb_ratio"
         case maxBolus = "max_bolus"
         case maxBasal = "max_basal"
@@ -237,7 +274,8 @@ struct AutotuneRecommended: Encodable {
 
     enum CodingKeys: String, CodingKey {
         case carbRatio = "carb_ratio"
-        case isf, basal
+        case isf
+        case basal
     }
 }
 
