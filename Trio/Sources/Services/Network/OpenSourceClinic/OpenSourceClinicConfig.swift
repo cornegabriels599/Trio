@@ -1,6 +1,20 @@
+import CryptoKit
 import Foundation
 
 enum OpenSourceClinicConfig {
+    static let archiveKey = "OpenSourceClinic.archiveScope.v1"
+    static let archiveStatus = "OpenSourceClinic.archiveStatus"
+
+    static func digest(_ value: String) -> String {
+        SHA256.hash(data: Data(value.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    static func archiveScope(_ url: URL?, _ token: String) -> String {
+        guard let url, url.scheme == "https", url.host != nil, url.user == nil, url.password == nil,
+              token.hasPrefix("osc_device_") else { return "" }
+        return digest(url.absoluteString + "|" + token)
+    }
+
     enum Keys {
         static let url = "OpenSourceClinic.url"
         static let token = "OpenSourceClinic.token"
@@ -10,7 +24,7 @@ enum OpenSourceClinicConfig {
     }
 
     enum Defaults {
-        static let url = "https://api.opensource.clinic"
+        static let url = "https://www.diabeside.eu"
         static let syncInterval: TimeInterval = 300
     }
 

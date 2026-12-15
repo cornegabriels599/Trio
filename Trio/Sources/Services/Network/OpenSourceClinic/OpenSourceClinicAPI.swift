@@ -96,6 +96,15 @@ class OpenSourceClinicAPI {
         try await execute(request, allowMethodNotAllowed: true)
     }
 
+    func archive(baseURL: URL, token: String, data: Data) async throws {
+        let request = try buildRequest(baseURL: baseURL, path: "/api/v1/trio/archive", token: token, body: data)
+        let (body, response) = try await session.data(for: request)
+        struct Receipt: Decodable { let ok: Bool; let inserted: Int }
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200,
+              let receipt = try? decoder.decode(Receipt.self, from: body), receipt.ok, receipt.inserted >= 0
+        else { throw APIError.networkError(URLError(.badServerResponse)) }
+    }
+
     // MARK: - Private
 
     private func buildRequest(
