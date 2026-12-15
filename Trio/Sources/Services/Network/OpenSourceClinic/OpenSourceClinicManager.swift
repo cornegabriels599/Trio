@@ -98,13 +98,14 @@ final class BaseOpenSourceClinicManager: OpenSourceClinicManager, Injectable {
     }
 
     var isEnabled: Bool {
-        UserDefaults.standard.bool(forKey: OpenSourceClinicConfig.Keys.isEnabled) && !token.isEmpty
+        UserDefaults.standard.bool(forKey: OpenSourceClinicConfig.Keys.isEnabled) && !token.isEmpty && baseURL != nil
     }
 
-    private var baseURL: URL {
-        let urlString = UserDefaults.standard.string(forKey: OpenSourceClinicConfig.Keys.url)
-            ?? OpenSourceClinicConfig.Defaults.url
-        return URL(string: urlString) ?? URL(string: OpenSourceClinicConfig.Defaults.url)!
+    private var baseURL: URL? {
+        // Never redirect an existing credential to a new default when its saved URL is missing or invalid.
+        guard let value = UserDefaults.standard.string(forKey: OpenSourceClinicConfig.Keys.url),
+              let url = URL(string: value), url.host != nil else { return nil }
+        return url
     }
 
     private var token: String {
@@ -138,6 +139,7 @@ final class BaseOpenSourceClinicManager: OpenSourceClinicManager, Injectable {
         guard !token.isEmpty else {
             throw OpenSourceClinicAPI.APIError.unauthorized
         }
+        guard let baseURL else { throw OpenSourceClinicAPI.APIError.invalidURL }
         try await api.testConnection(baseURL: baseURL, token: token)
     }
 
@@ -166,7 +168,7 @@ final class BaseOpenSourceClinicManager: OpenSourceClinicManager, Injectable {
                 try self.pumpController.performFetch()
                 try self.determinationController.performFetch()
             } catch {
-                warning(.service, "opensource.clinic failed to start Core Data observers", error: error)
+                warning(.service, "Diabeside failed to start Core Data observers", error: error)
             }
         }
 
@@ -227,12 +229,22 @@ final class BaseOpenSourceClinicManager: OpenSourceClinicManager, Injectable {
         let task = Task { [weak self] in
             guard let self else { return }
             do {
+                guard let server = self.baseURL else { return }
+                let credential = self.token
                 let payload = try await self.buildSyncPayload()
-                try await self.api.sync(baseURL: self.baseURL, token: self.token, payload: payload)
+                guard self.isEnabled, self.baseURL == server, self.token == credential else { return }
+                try await self.api.sync(baseURL: server, token: credential, payload: payload)
+                let settings = self.settingsManager.settings
+                Task(priority: .utility) { [weak self] in
+                    await ClinicArchive.shared.upload(server: server, token: credential, settings: settings) {
+                        guard let self else { return false }
+                        return self.isEnabled && self.baseURL == server && self.token == credential
+                    }
+                }
                 self.lastSyncDate = Date()
-                debug(.service, "opensource.clinic sync succeeded")
+                debug(.service, "Diabeside sync succeeded")
             } catch {
-                warning(.service, "opensource.clinic sync failed", error: error)
+                warning(.service, "Diabeside sync failed", error: error)
             }
         }
         inFlightSync = task
@@ -518,5 +530,211 @@ private struct AutotuneFile: Decodable {
         sensitivity = try container.decodeIfPresent(Decimal.self, forKey: .sensitivity)
             ?? container.decodeIfPresent(Decimal.self, forKey: .isf)
         basalProfile = try container.decodeIfPresent([BasalProfileEntry].self, forKey: .basalProfile)
+    }
+}
+
+
+// Read-only export. The archive has its own cursor and never gates a normal sync.
+private actor ClinicArchive {
+    static let shared = ClinicArchive()
+    private var running = false
+    private static let columns: [String: [String]] = [
+        "BolusStored": ["amount", "isExternal", "isSMB", "programmedAmount", "pumpEvent"],
+        "CarbEntryStored": ["carbs", "date", "fat", "isFPU", "isUploadedToHealth", "isUploadedToNS", "isUploadedToTidepool", "protein"],
+        "ContactImageEntryStored": ["bobbleShowDelta", "bobbleShowMinutesAgo", "bottom", "colorMode", "backgroundMode", "fontSize", "fontSizeSecondary", "fontWeight", "fontWidth", "hasHighContrast", "layout", "primary", "ring", "ringGap", "ringWidth", "top"],
+        "DeletedGlucoseStored": ["date", "glucose", "isManualGlucoseEntry"],
+        "Forecast": ["date", "type", "orefDetermination"],
+        "GlucoseStored": ["date", "direction", "glucose", "isManual", "isUploadedToHealth", "isUploadedToNS", "isUploadedToTidepool", "smoothedGlucose"],
+        "LoopStatRecord": ["duration", "end", "interval", "loopStatus", "start"],
+        "MealPresetStored": ["carbs", "fat", "protein"],
+        "OpenAPS_Battery": ["date", "display", "percent", "status", "voltage"],
+        "OrefDetermination": ["bolus", "carbRatio", "carbsRequired", "cob", "currentTarget", "deliverAt", "duration", "enacted", "eventualBG", "expectedDelta", "glucose", "insulinReq", "insulinSensitivity", "iob", "isUploadedToNS", "manualBolusErrorString", "minDelta", "rate", "reason", "received", "reservoir", "scheduledBasal", "sensitivityRatio", "smbToDeliver", "temp", "tempBasal", "threshold", "timestamp", "timestampEnacted"],
+        "OverrideRunStored": ["endDate", "isUploadedToNS", "startDate", "target", "override"],
+        "OverrideStored": ["advancedSettings", "cr", "date", "duration", "enabled", "end", "indefinite", "isf", "isfAndCr", "isPreset", "isUploadedToNS", "orderPosition", "percentage", "smbIsOff", "smbIsScheduledOff", "smbMinutes", "start", "target", "uamMinutes", "overrideRun"],
+        "PumpEventStored": ["actionDuration", "insulinType", "isMutable", "isUploadedToHealth", "isUploadedToNS", "isUploadedToTidepool", "peakTime", "timestamp", "type", "bolus", "tempBasal"],
+        "StatsData": ["lastrun"],
+        "TDDStored": ["bolus", "date", "scheduledBasal", "tempBasal", "total", "weightedAverage"],
+        "TempBasalStored": ["deliveredUnits", "duration", "endDate", "isScheduledBasal", "rate", "startDate", "tempType", "pumpEvent"],
+        "TempTargetRunStored": ["endDate", "isUploadedToNS", "startDate", "target", "tempTarget"],
+        "TempTargetStored": ["date", "duration", "enabled", "halfBasalTarget", "isPreset", "isUploadedToNS", "orderPosition", "target", "tempTargetRun"],
+    ]
+
+    func upload(server: URL, token: String, settings: TrioSettings, current: () -> Bool) async {
+        let defaults = UserDefaults.standard
+        let scope = OpenSourceClinicConfig.archiveScope(server, token)
+        func allowed() -> Bool {
+            !scope.isEmpty && defaults.string(forKey: OpenSourceClinicConfig.archiveKey) == scope && current()
+        }
+        guard !running, allowed() else { return }
+        running = true
+        defer { running = false }
+        let cursor = "ClinicArchive.cursor." + scope
+        let start = Date()
+        let previous = defaults.object(forKey: cursor) as? Date
+        let context = CoreDataStack.shared.newTaskContext()
+        let client = OpenSourceClinicAPI()
+        defaults.set("Uploading history…", forKey: OpenSourceClinicConfig.archiveStatus)
+        do {
+            let allowedSettings: Set<String> = [
+                "units",
+                "dosingMode",
+                "isUploadEnabled",
+                "isDownloadEnabled",
+                "useLocalGlucoseSource",
+                "debugOptions",
+                "cgm",
+                "uploadGlucose",
+                "uploadCGMSensorStates",
+                "useCalendar",
+                "displayCalendarIOBandCOB",
+                "displayCalendarEmojis",
+                "glucoseBadge",
+                "carbsRequiredThreshold",
+                "showCarbsRequiredBadge",
+                "useFPUconversion",
+                "individualAdjustmentFactor",
+                "minuteInterval",
+                "delay",
+                "useAppleHealth",
+                "smoothGlucose",
+                "eA1cDisplayUnit",
+                "high",
+                "low",
+                "glucoseColorScheme",
+                "xGridLines",
+                "yGridLines",
+                "hideInsulinBadge",
+                "allowDilution",
+                "insulinConcentration",
+                "showCobIobChart",
+                "rulerMarks",
+                "bolusDisplayThreshold",
+                "forecastDisplayType",
+                "maxCarbs",
+                "maxFat",
+                "maxProtein",
+                "confirmBolusFaster",
+                "showForecastWatch",
+                "overrideFactor",
+                "fattyMeals",
+                "fattyMealFactor",
+                "sweetMeals",
+                "sweetMealFactor",
+                "displayPresets",
+                "confirmBolus",
+                "enableQuickPickTreatments",
+                "useLiveActivity",
+                "lockScreenView",
+                "smartStackView",
+                "displayGlucoseForecasts",
+                "bolusShortcut",
+                "timeInRangeType",
+                "homeStatsPanelFace",
+                "requireAdjustmentsConfirmation",
+                "garminWatchface",
+                "garminDatafield",
+                "primaryAttributeChoice",
+                "secondaryAttributeChoice",
+                "isWatchfaceDataEnabled",
+            ]
+            let encoded = try JSONEncoder().encode(settings)
+            guard let raw = try JSONSerialization.jsonObject(with: encoded) as? [String: Any] else {
+                throw URLError(.cannotParseResponse)
+            }
+            var snapshot = raw.filter { allowedSettings.contains($0.key) && ($0.value is NSNumber || $0.value is String) }
+            // This enum uses a Decimal raw value, unlike the other settings enums.
+            if let threshold = snapshot["bolusDisplayThreshold"] as? NSNumber {
+                snapshot["bolusDisplayThreshold"] = threshold.stringValue
+            }
+            let config: [String: Any] = ["kind": "TrioSettings", "id": OpenSourceClinicConfig.digest("TrioSettings"), "fields": snapshot]
+            let configData = try JSONSerialization.data(withJSONObject: [config])
+            guard allowed() else { return }
+            try await client.archive(baseURL: server, token: token, data: configData)
+            // Recover from history pruning after an extended offline period.
+            let recent = previous.flatMap { start.timeIntervalSince($0) >= 0 && start.timeIntervalSince($0) < 3600 ? $0 : nil }
+            let groups = recent == nil ? Self.columns.keys.sorted() : ["changes"]
+            for kind in groups {
+                guard allowed() else { return }
+                let ids = try await context.perform {
+                    try Self.objectIDs(context, kind: kind, since: recent)
+                }
+                for index in stride(from: 0, to: ids.count, by: 150) {
+                    guard allowed() else { return }
+                    let batch = Array(ids[index ..< min(index + 150, ids.count)])
+                    let data = try await context.perform {
+                        defer { context.reset() }
+                        let rows = try batch.compactMap { try Self.record($0, context: context) }
+                        return rows.isEmpty ? nil as Data? : try JSONSerialization.data(withJSONObject: rows)
+                    }
+                    guard allowed() else { return }
+                    if let data { try await client.archive(baseURL: server, token: token, data: data) }
+                }
+            }
+            guard allowed() else { return }
+            defaults.set(start, forKey: cursor)
+            defaults.set("Archived " + Date().formatted(), forKey: OpenSourceClinicConfig.archiveStatus)
+        } catch {
+            if allowed() {
+                defaults.set("Archive incomplete. Retrying at next sync.", forKey: OpenSourceClinicConfig.archiveStatus)
+            }
+        }
+    }
+
+    private static func objectIDs(_ context: NSManagedObjectContext, kind: String, since: Date?) throws -> [NSManagedObjectID] {
+        guard let since else {
+            let request = NSFetchRequest<NSManagedObjectID>(entityName: kind)
+            request.resultType = .managedObjectIDResultType
+            return try context.fetch(request)
+        }
+        let request = NSPersistentHistoryChangeRequest.fetchHistory(after: since.addingTimeInterval(-60))
+        let result = try context.execute(request) as? NSPersistentHistoryResult
+        guard let transactions = result?.result as? [NSPersistentHistoryTransaction] else {
+            throw URLError(.cannotParseResponse)
+        }
+        var ids = Set<NSManagedObjectID>()
+        for change in transactions.flatMap({ $0.changes ?? [] }) {
+            let id = change.changedObjectID
+            if columns[id.entity.name ?? ""] != nil {
+                ids.insert(id)
+            } else if id.entity.name == "ForecastValue", change.changeType != .delete,
+                      let value = try? context.existingObject(with: id),
+                      let parent = value.value(forKey: "forecast") as? NSManagedObject {
+                ids.insert(parent.objectID)
+            }
+        }
+        return Array(ids)
+    }
+
+    private static func identifier(_ id: NSManagedObjectID) -> String {
+        OpenSourceClinicConfig.digest(id.uriRepresentation().absoluteString)
+    }
+
+    private static func record(_ id: NSManagedObjectID, context: NSManagedObjectContext) throws -> [String: Any]? {
+        guard let kind = id.entity.name, let keys = columns[kind] else { return nil }
+        let row: NSManagedObject
+        do { row = try context.existingObject(with: id) }
+        catch let error as NSError where error.code == NSManagedObjectReferentialIntegrityError { return nil }
+        var fields = [String: Any]()
+        for key in keys {
+            switch row.value(forKey: key) {
+            case let date as Date: fields[key] = date.timeIntervalSince1970 * 1000
+            case let number as NSNumber: if number.doubleValue.isFinite { fields[key] = number }
+            case let text as String:
+                if text.range(of: "osc_device_|bearer |password=|api[_-]?key=|token=", options: [.regularExpression, .caseInsensitive]) == nil {
+                    fields[key] = String(text.prefix(8000))
+                }
+            case let related as NSManagedObject: fields[key] = identifier(related.objectID)
+            default: break
+            }
+        }
+        if kind == "Forecast", let values = row.value(forKey: "forecastValues") as? NSSet {
+            fields["values"] = values.compactMap { item -> [Int]? in
+                guard let point = item as? NSManagedObject,
+                      let index = point.value(forKey: "index") as? NSNumber,
+                      let value = point.value(forKey: "value") as? NSNumber else { return nil }
+                return [index.intValue, value.intValue]
+            }.sorted { $0[0] < $1[0] }
+        }
+        return ["kind": kind, "id": identifier(id), "fields": fields]
     }
 }

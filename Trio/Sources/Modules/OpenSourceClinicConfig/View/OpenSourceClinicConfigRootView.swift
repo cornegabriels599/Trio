@@ -9,10 +9,17 @@ extension OpenSourceClinicConfigModule {
         @Environment(\.colorScheme) var colorScheme
         @Environment(AppState.self) var appState
 
+        @AppStorage(OpenSourceClinicConfig.archiveKey) private var archiveScope = ""
+        @AppStorage(OpenSourceClinicConfig.archiveStatus) private var archiveStatus = ""
+
+        private var destination: String {
+            OpenSourceClinicConfig.archiveScope(URL(string: state.url), state.token)
+        }
+
         var body: some View {
             Form {
                 Section(
-                    header: Text("opensource.clinic"),
+                    header: Text("Diabeside"),
                     content: {
                         Toggle("Enable Sync", isOn: $state.isEnabled)
                             .tint(.green)
@@ -20,7 +27,7 @@ extension OpenSourceClinicConfigModule {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Server URL")
                                 .font(.headline)
-                            TextField("https://api.opensource.clinic", text: $state.url)
+                            TextField("https://www.diabeside.eu", text: $state.url)
                                 .textContentType(.URL)
                                 .autocapitalization(.none)
                                 .disableAutocorrection(true)
@@ -49,6 +56,27 @@ extension OpenSourceClinicConfigModule {
                                 Text("30 min").tag(TimeInterval(1800))
                             }
                             .pickerStyle(.segmented)
+                        }
+                    }
+                ).listRowBackground(Color.chart)
+
+                Section(
+                    header: Text("Trio archive"),
+                    content: {
+                        Toggle("Archive extended history", isOn: Binding(
+                            get: { !destination.isEmpty && archiveScope == destination },
+                            set: { enabled in
+                                state.save()
+                                archiveStatus = ""
+                                archiveScope = enabled ? destination : ""
+                                if enabled { Task { await state.syncNow() } }
+                            }
+                        ))
+                        .disabled(destination.isEmpty && archiveScope.isEmpty)
+                        Text("Sends available local history and future changes to the configured HTTPS server, including glucose, insulin, meals, pump events, forecasts, loop decisions and settings. Turning this off stops future archive uploads. Existing copies remain on the server.")
+                            .font(.footnote)
+                        if !archiveScope.isEmpty && archiveScope == destination {
+                            Text(state.isEnabled ? archiveStatus : "Sync paused").font(.footnote)
                         }
                     }
                 ).listRowBackground(Color.chart)
@@ -100,14 +128,14 @@ extension OpenSourceClinicConfigModule {
                     header: Text("Help"),
                     content: {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("Connect Trio to opensource.clinic for AI-powered therapy analysis.")
+                            Text("Connect Trio to your Nightscout instance in Diabeside.")
                                 .font(.footnote)
                             Text(
                                 "Trio uploads glucose, treatments, IOB/COB, and therapy settings automatically at the interval you choose. You can also tap Sync Now."
                             )
                             .font(.footnote)
                             .foregroundColor(.secondary)
-                            Text("Get your API token from the opensource.clinic dashboard under Settings → API Tokens.")
+                            Text("Use the Trio device token for your Nightscout instance in Diabeside.")
                                 .font(.footnote)
                                 .foregroundColor(.secondary)
                         }
@@ -116,7 +144,7 @@ extension OpenSourceClinicConfigModule {
             }
             .scrollContentBackground(.hidden)
             .background(appState.trioBackgroundColor(for: colorScheme))
-            .navigationTitle("opensource.clinic")
+            .navigationTitle("Diabeside")
             .navigationBarTitleDisplayMode(.automatic)
             .onAppear {
                 configureView()

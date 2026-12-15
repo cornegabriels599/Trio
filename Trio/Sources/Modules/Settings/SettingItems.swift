@@ -424,13 +424,13 @@ enum SettingItems {
         ),
         SettingItem(title: "Tidepool", view: .serviceSettings, path: ["Services"]),
         SettingItem(
-            title: "opensource.clinic",
+            title: "Diabeside",
             view: .openSourceClinicConfig,
             searchContents: [
-                "AI Therapy Analysis",
+                "Trio archive",
                 "Sync Trio Data"
             ],
-            path: ["Services", "opensource.clinic"]
+            path: ["Services", "Diabeside"]
         ),
         SettingItem(title: "Apple Health", view: .healthkit, path: ["Services"])
     ]
