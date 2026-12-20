@@ -10,7 +10,7 @@ permissions:
 jobs:
   integration:
     if: github.repository == 'cornegabriels599/Trio' && github.ref == 'refs/heads/test/trio-1.1.0-libre-driver'
-    runs-on: macos-26-intel
+    runs-on: xcode-27
     timeout-minutes: 60
     env:
       DESTINATION: platform=iOS Simulator,name=iPhone 17,OS=27.0
@@ -33,8 +33,11 @@ jobs:
       - name: Select Xcode 27
         shell: bash
         run: |
-          sudo xcode-select --switch /Applications/Xcode_27.0.app/Contents/Developer
+          if [ -d /Applications/Xcode_27.0.app/Contents/Developer ]; then
+            sudo xcode-select --switch /Applications/Xcode_27.0.app/Contents/Developer
+          fi
           xcodebuild -version
+          xcodebuild -version | grep -q '^Xcode 27'
           xcrun simctl list devices available
 
       - name: Resolve dependencies
