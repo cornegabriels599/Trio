@@ -1,0 +1,75 @@
+name: Trio 1.1.0 Libre driver - isolated simulator tests
+run-name: Isolated Trio + Libre tests
+on:
+  push:
+    branches:
+      - test/trio-1.1.0-libre-driver
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integration:
+    if: github.repository == 'cornegabriels599/Trio' && github.ref == 'refs/heads/test/trio-1.1.0-libre-driver'
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    env:
+      DESTINATION: platform=iOS Simulator,name=iPhone 17,OS=27.0
+      EXPECTED_DRIVER: 75a01bb729cbb5c238a7657b181c13b9b2cdd2bb
+    steps:
+      - name: Checkout pinned source (read only)
+        uses: actions/checkout@v5
+        with:
+          submodules: recursive
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify the exact Libre driver
+        shell: bash
+        run: |
+          set -euo pipefail
+          git submodule status --recursive
+          test "$(git -C LibreTransmitter rev-parse HEAD)" = "$EXPECTED_DRIVER"
+
+      - name: Select Xcode 27
+        shell: bash
+        run: |
+          sudo xcode-select --switch /Applications/Xcode_27.0.app/Contents/Developer
+          xcodebuild -version
+          xcrun simctl list devices available
+
+      - name: Resolve dependencies
+        shell: bash
+        run: |
+          set -o pipefail
+          xcodebuild -resolvePackageDependencies -workspace Trio.xcworkspace -scheme "Trio Integration Tests" -onlyUsePackageVersionsFromResolvedFile 2>&1 | tee resolve.log
+
+      - name: Build Trio and driver for iOS simulator testing (no distribution)
+        shell: bash
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -workspace Trio.xcworkspace -scheme "Trio Integration Tests" -destination "$DESTINATION" -onlyUsePackageVersionsFromResolvedFile -disableAutomaticPackageResolution -skipPackagePluginValidation -skipMacroValidation CODE_SIGN_IDENTITY="-" CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="" PROVISIONING_PROFILE_SPECIFIER="" 2>&1 | tee build.log
+
+      - name: Run Trio and LibreTransmitter tests
+        shell: bash
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building -workspace Trio.xcworkspace -scheme "Trio Integration Tests" -destination "$DESTINATION" -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/TrioIntegration.xcresult" 2>&1 | tee test.log
+
+      - name: Upload diagnostics only
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: isolated-integration-diagnostics
+          path: |
+            resolve.log
+            build.log
+            test.log
+            ${{ runner.temp }}/TrioIntegration.xcresult
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Note test scope
+        if: always()
+        shell: bash
+        run: |
+          echo "Simulator build/test only. No signing certificates, TestFlight, production release, physical sensor or pump operation." >> "$GITHUB_STEP_SUMMARY"
