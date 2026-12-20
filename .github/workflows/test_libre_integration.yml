@@ -36,8 +36,9 @@ jobs:
           if [ -d /Applications/Xcode_27.0.app/Contents/Developer ]; then
             sudo xcode-select --switch /Applications/Xcode_27.0.app/Contents/Developer
           fi
-          xcodebuild -version
-          xcodebuild -version | grep -q '^Xcode 27'
+          version="$(xcodebuild -version)"
+          printf '%s\n' "$version"
+          [[ "$version" == 'Xcode 27'* ]]
           xcrun simctl list devices available
 
       - name: Resolve dependencies
