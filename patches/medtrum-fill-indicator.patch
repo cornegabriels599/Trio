@@ -1,8 +1,7 @@
 diff --git a/Localization/Localizable.xcstrings b/Localization/Localizable.xcstrings
-index 1877d18..a9a9f39 100644
 --- a/Localization/Localizable.xcstrings
 +++ b/Localization/Localizable.xcstrings
-@@ -12378,7 +12378,7 @@
+@@ -12680,7 +12680,7 @@
          "nl" : {
            "stringUnit" : {
              "state" : "translated",
@@ -11,7 +10,7 @@ index 1877d18..a9a9f39 100644
            }
          },
          "pl" : {
-@@ -12540,7 +12540,7 @@
+@@ -12862,7 +12862,7 @@
          "nl" : {
            "stringUnit" : {
              "state" : "translated",
@@ -20,314 +19,19 @@ index 1877d18..a9a9f39 100644
            }
          },
          "pl" : {
-@@ -36906,7 +36906,151 @@
+@@ -24043,7 +24043,7 @@
+         "nl" : {
+           "stringUnit" : {
+             "state" : "translated",
+-            "value" : "De pleister is aangebracht en klaar voor gebruik"
++            "value" : "De patch is gevuld en klaar om te primen"
            }
-         }
-       }
-+    },
-+    "Fill guide" : {
-+      "comment" : "Title for Medtrum patch fill guide",
-+      "extractionState" : "manual",
-+      "localizations" : {
-+        "en" : {
-+          "stringUnit" : {
-+            "state" : "translated",
-+            "value" : "Fill guide"
-+          }
-+        },
-+        "nl" : {
-+          "stringUnit" : {
-+            "state" : "translated",
-+            "value" : "Vulhandleiding"
-+          }
-+        }
-+      }
-+    },
-+    "Reservoir: %.2fU / %.0fU" : {
-+      "comment" : "Reservoir fill level during Medtrum patch filling",
-+      "extractionState" : "manual",
-+      "localizations" : {
-+        "en" : {
-+          "stringUnit" : {
-+            "state" : "translated",
-+            "value" : "Reservoir: %.2fU / %.0fU"
-+          }
-+        },
-+        "nl" : {
-+          "stringUnit" : {
-+            "state" : "translated",
-+            "value" : "Reservoir: %.2f E / %.0f E"
-+          }
-+        }
-+      }
-+    },
-+    "Connecting to patch..." : {
-+      "comment" : "Status while connecting to Medtrum patch before filling",
-+      "extractionState" : "manual",
-+      "localizations" : {
-+        "en" : {
-+          "stringUnit" : {
-+            "state" : "translated",
-+            "value" : "Connecting to patch..."
-+          }
-+        },
-+        "nl" : {
-+          "stringUnit" : {
-+            "state" : "translated",
-+            "value" : "Verbinden met patch..."
-+          }
-+        }
-+      }
-+    },
-+    "Minimum fill reached. You can start priming." : {
-+      "comment" : "Status when Medtrum patch has enough insulin to prime",
-+      "extractionState" : "manual",
-+      "localizations" : {
-+        "en" : {
-+          "stringUnit" : {
-+            "state" : "translated",
-+            "value" : "Minimum fill reached. You can start priming."
-+          }
-+        },
-+        "nl" : {
-+          "stringUnit" : {
-+            "state" : "translated",
-+            "value" : "Minimale vulling bereikt. Je kunt starten met primen."
-+          }
-+        }
-+      }
-+    },
-+    "Fill at least 70U before priming." : {
-+      "comment" : "Status when Medtrum patch needs more insulin before priming",
-+      "extractionState" : "manual",
-+      "localizations" : {
-+        "en" : {
-+          "stringUnit" : {
-+            "state" : "translated",
-+            "value" : "Fill at least 70U before priming."
-+          }
-+        },
-+        "nl" : {
-+          "stringUnit" : {
-+            "state" : "translated",
-+            "value" : "Vul minstens 70 E voordat je gaat primen."
-+          }
-+        }
-+      }
-+    },
-+    "Fill the patch with at least 70U before priming." : {
-+      "comment" : "Error shown when reservoir has too little insulin before priming",
-+      "extractionState" : "manual",
-+      "localizations" : {
-+        "en" : {
-+          "stringUnit" : {
-+            "state" : "translated",
-+            "value" : "Fill the patch with at least 70U before priming."
-+          }
-+        },
-+        "nl" : {
-+          "stringUnit" : {
-+            "state" : "translated",
-+            "value" : "Vul de patch met minstens 70 E voordat je gaat primen."
-+          }
-+        }
-+      }
-+    },
-+    "Retry connection" : {
-+      "comment" : "label for retrying Medtrum patch fill connection",
-+      "extractionState" : "manual",
-+      "localizations" : {
-+        "en" : {
-+          "stringUnit" : {
-+            "state" : "translated",
-+            "value" : "Retry connection"
-+          }
-+        },
-+        "nl" : {
-+          "stringUnit" : {
-+            "state" : "translated",
-+            "value" : "Verbinding opnieuw proberen"
-+          }
-+        }
-+      }
-+    },
-+    "Measure fill" : {
-+      "comment" : "label for checking Medtrum patch fill level",
-+      "extractionState" : "manual",
-+      "localizations" : {
-+        "en" : {
-+          "stringUnit" : {
-+            "state" : "translated",
-+            "value" : "Measure fill"
-+          }
-+        },
-+        "nl" : {
-+          "stringUnit" : {
-+            "state" : "translated",
-+            "value" : "Vulling meten"
-+          }
-+        }
-+      }
-     }
-   },
-   "version" : "1.0"
--}
-\ No newline at end of file
-+}
-diff --git a/MedtrumKit/PumpManager/MedtrumPumpManager.swift b/MedtrumKit/PumpManager/MedtrumPumpManager.swift
-index 482c069..d9b01a6 100644
---- a/MedtrumKit/PumpManager/MedtrumPumpManager.swift
-+++ b/MedtrumKit/PumpManager/MedtrumPumpManager.swift
-@@ -724,6 +724,32 @@ public extension MedtrumPumpManager {
-         }
-     }
- 
-+    func preparePatchForFilling(_ completion: @escaping (MedtrumPrimePatchResult) -> Void) {
-+        log.info("Prepare patch for filling...")
-+
-+        if state.pumpSN.isEmpty {
-+            log.warning("No pump base known yet...")
-+            completion(.failure(error: .noKnownPumpBase))
-+            return
-+        }
-+
-+        if state.sessionToken.isEmpty {
-+            log.debug("Refreshing session token...")
-+            state.sessionToken = Crypto.genSessionToken()
-+            notifyStateDidChange()
-+        }
-+
-+        bluetooth.ensureConnected { error in
-+            if let error = error {
-+                self.log.error("Failed to connect to pump: \(error)")
-+                completion(.failure(error: .connectionFailure(reason: error.errorDescription ?? "EMPTY")))
-+                return
-+            }
-+
-+            completion(.success)
-+        }
-+    }
-+
-     func activatePatch(_ completion: @escaping (MedtrumActivatePatchResult) -> Void) {
-         log.info("Activate patch pump...")
- 
-diff --git a/MedtrumKitUI/ViewModels/Onboarding/PatchPrimingViewModel.swift b/MedtrumKitUI/ViewModels/Onboarding/PatchPrimingViewModel.swift
-index a416fec..998f1f5 100644
---- a/MedtrumKitUI/ViewModels/Onboarding/PatchPrimingViewModel.swift
-+++ b/MedtrumKitUI/ViewModels/Onboarding/PatchPrimingViewModel.swift
-@@ -1,17 +1,42 @@
-+import Foundation
- import LoopKit
- 
- class PatchPrimingViewModel: ObservableObject {
-     private let processQueue = DispatchQueue(label: "com.nightscout.medtrumkit.primingView")
- 
-     @Published var isPriming = false
-+    @Published var isPreparingFill = false
-     @Published var primeProgress: Double = 0
-     @Published var primingError = ""
-     @Published var is300u = false
-+    @Published var reservoirLevel: Double = 0
-+    @Published var reservoirCapacity: Double = 200
- 
-     private let nextStep: () -> Void
-     let previousStep: () -> Void
-     private let done: () -> Void
-     private let pumpManager: MedtrumPumpManager?
-+
-+    var reservoirProgress: Double {
-+        guard reservoirCapacity > 0 else {
-+            return 0
-+        }
-+
-+        return min(max(reservoirLevel / reservoirCapacity, 0), 1)
-+    }
-+
-+    var hasMinimumFill: Bool {
-+        reservoirLevel >= 70
-+    }
-+
-+    var canStartPrime: Bool {
-+        !isPreparingFill && !isPriming && hasMinimumFill
-+    }
-+
-+    var canRefreshFillReading: Bool {
-+        !isPreparingFill && !isPriming && !hasMinimumFill
-+    }
-+
-     init(
-         _ pumpManager: MedtrumPumpManager?,
-         _ nextStep: @escaping () -> Void,
-@@ -28,6 +53,8 @@ class PatchPrimingViewModel: ObservableObject {
-         }
- 
-         is300u = pumpManager.state.pumpName.contains("300U")
-+        reservoirCapacity = pumpManager.pumpReservoirCapacity
-+        reservoirLevel = pumpManager.state.reservoir
-         pumpManager.addStatusObserver(self, queue: processQueue)
-     }
- 
-@@ -35,6 +62,31 @@ class PatchPrimingViewModel: ObservableObject {
-         pumpManager?.removeStatusObserver(self)
-     }
- 
-+    func prepareForFilling() {
-+        #if targetEnvironment(simulator)
-+            reservoirLevel = pumpManager?.pumpReservoirCapacity ?? 200
-+        #else
-+            guard let pumpManager = self.pumpManager,
-+                  !isPreparingFill,
-+                  pumpManager.state.pumpState.rawValue < PatchState.priming.rawValue
-+            else {
-+                return
-+            }
-+
-+            isPreparingFill = true
-+            primingError = ""
-+            pumpManager.preparePatchForFilling { result in
-+                DispatchQueue.main.async {
-+                    self.isPreparingFill = false
-+
-+                    if case let .failure(error) = result {
-+                        self.primingError = error.description
-+                    }
-+                }
-+            }
-+        #endif
-+    }
-+
-     func startPrime() {
-         #if targetEnvironment(simulator)
-             pumpManager?.state.sessionToken = Crypto.genSessionToken()
-@@ -47,6 +99,14 @@ class PatchPrimingViewModel: ObservableObject {
-                 return
-             }
- 
-+            guard hasMinimumFill else {
-+                primingError = String(
-+                    localized: "Fill the patch with at least 70U before priming.",
-+                    comment: "Error shown when reservoir has too little insulin before priming"
-+                )
-+                return
-+            }
-+
-             isPriming = true
-             primingError = ""
-             pumpManager.primePatch { result in
-@@ -88,6 +148,8 @@ extension PatchPrimingViewModel: PumpManagerStatusObserver {
- 
-             DispatchQueue.main.async {
-                 self.primeProgress = Double(pumpManager.state.primeProgress) / 240
-+                self.reservoirLevel = pumpManager.state.reservoir
-+                self.reservoirCapacity = pumpManager.pumpReservoirCapacity
- 
-                 if pumpManager.state.pumpState.rawValue > PatchState.priming.rawValue,
-                    pumpManager.state.pumpState.rawValue < PatchState.active.rawValue
+         },
+         "pl" : {
 diff --git a/MedtrumKitUI/ViewModels/Settings/MedtrumKitSettingsViewModel.swift b/MedtrumKitUI/ViewModels/Settings/MedtrumKitSettingsViewModel.swift
-index b115e82..4fa0017 100644
 --- a/MedtrumKitUI/ViewModels/Settings/MedtrumKitSettingsViewModel.swift
 +++ b/MedtrumKitUI/ViewModels/Settings/MedtrumKitSettingsViewModel.swift
-@@ -19,6 +19,7 @@ class MedtrumKitSettingsViewModel: PatchLifetimeFormatting, ObservableObject, Pu
+@@ -19,6 +19,7 @@
      @Published var is300u: Bool = false
      @Published var showPumpTimeSyncWarning = false
      @Published var reservoirLevel: Double = 0
@@ -335,33 +39,28 @@ index b115e82..4fa0017 100644
      @Published var maxReservoirLevel: Double = 1
      @Published var pumpTime = Date.distantPast
      @Published var pumpTimeSyncedAt = Date.distantPast
-@@ -73,6 +74,13 @@ class MedtrumKitSettingsViewModel: PatchLifetimeFormatting, ObservableObject, Pu
+@@ -72,6 +73,20 @@
+         formatter.maximumFractionDigits = 0
          return formatter
      }()
- 
-+    let batteryFormatter: QuantityFormatter = {
-+        let formatter = QuantityFormatter(for: .volt())
-+        formatter.numberFormatter.minimumFractionDigits = 2
-+        formatter.numberFormatter.maximumFractionDigits = 2
++
++    private let batteryFormatter: NumberFormatter = {
++        let formatter = NumberFormatter()
++        formatter.numberStyle = .decimal
++        formatter.minimumFractionDigits = 2
++        formatter.maximumFractionDigits = 2
 +        return formatter
 +    }()
 +
++    func batteryText(for voltage: Double) -> String {
++        guard voltage.isFinite, voltage > 0,
++              let value = batteryFormatter.string(from: voltage as NSNumber) else { return "" }
++        return value + " V"
++    }
+ 
      let basalRateFormatter: NumberFormatter = {
          let numberFormatter = NumberFormatter()
-         numberFormatter.numberStyle = .decimal
-@@ -185,6 +193,11 @@ class MedtrumKitSettingsViewModel: PatchLifetimeFormatting, ObservableObject, Pu
-         return Int((patchGracePeriodFrom.timeIntervalSince1970 - Date.now.timeIntervalSince1970).days.rounded(.towardZero))
-     }
- 
-+    func batteryText(for voltage: Double) -> String {
-+        let quantity = HKQuantity(unit: .volt(), doubleValue: voltage)
-+        return batteryFormatter.string(from: quantity) ?? ""
-+    }
-+
-     var patchLifecycleHours: Int? {
-         guard patchLifecycleState == .active || patchLifecycleState == .activeLast24h, let patchGracePeriodFrom else {
-             return nil
-@@ -405,6 +418,7 @@ extension MedtrumKitSettingsViewModel {
+@@ -403,6 +418,7 @@
          pumpTime = state.pumpTime
          pumpTimeSyncedAt = state.pumpTimeSyncedAt
          reservoirLevel = patchState != .reservoirEmpty ? state.reservoir : 0
@@ -369,311 +68,10 @@ index b115e82..4fa0017 100644
          basalType = state.basalDose.type
          basalRate = basalRateFormatter
              .string(from: (basalType == .tempBasal ? state.basalDose.value : state.currentBaseBasalRate) as NSNumber) ?? ""
-diff --git a/MedtrumKitUI/Views/Onboarding/PatchPrimingView.swift b/MedtrumKitUI/Views/Onboarding/PatchPrimingView.swift
-index b435d4a..0155f83 100644
---- a/MedtrumKitUI/Views/Onboarding/PatchPrimingView.swift
-+++ b/MedtrumKitUI/Views/Onboarding/PatchPrimingView.swift
-@@ -3,66 +3,64 @@ import SwiftUI
- 
- struct PatchPrimingView: View {
-     @ObservedObject var viewModel: PatchPrimingViewModel
-+    @State private var isFillGuidePresented = false
- 
-     var body: some View {
-         VStack {
-             List {
-                 Section {
--                    supportImage("connect_base")
--                    HStack(alignment: .top) {
--                        Text("1.")
--                            .foregroundStyle(.primary)
--                        Text("Connect your pump base to the patch.", comment: "Label for prime step 2.1")
--                            .foregroundStyle(.primary)
--                            .frame(maxWidth: .infinity, alignment: .leading)
--                    }
--                }
--
--                Section {
--                    supportImage("fill_reservoir")
--                    VStack(alignment: .leading) {
--                        HStack(alignment: .top) {
--                            Text("2.")
--                                .foregroundStyle(.primary)
--                            Text("Fill the syringe with insulin", comment: "Label for prime step 2.2")
--                                .foregroundStyle(.primary)
--                                .frame(maxWidth: .infinity, alignment: .leading)
--                        }
--                        HStack(alignment: .top) {
--                            Text("3.")
--                                .foregroundStyle(.primary)
--                            Text(
--                                "Place the syringe in the patch and pull out 1 to 2 dashes of air.",
--                                comment: "Label for prime step 2.3"
--                            )
--                            .foregroundStyle(.primary)
--                            .frame(maxWidth: .infinity, alignment: .leading)
--                        }
--                        HStack(alignment: .top) {
--                            Text("4.")
--                                .foregroundStyle(.primary)
--                            Text(
--                                "Fill the patch with insulin. NOTE: A minimum of 70U is required for activation.",
--                                comment: "Label for prime step 2.4"
--                            )
--                            .foregroundStyle(.primary)
--                            .frame(maxWidth: .infinity, alignment: .leading)
-+                    HStack {
-+                        Spacer()
-+                        Button {
-+                            isFillGuidePresented = true
-+                        } label: {
-+                            Image(systemName: "info.circle")
-+                                .font(.title3)
-                         }
-+                        .buttonStyle(.plain)
-+                        .accessibilityLabel(Text("Fill guide", comment: "Accessibility label for Medtrum fill guide info button"))
-                     }
--                }
- 
--                Section {
--                    supportImage("half_press_needle_button")
--                    HStack(alignment: .top) {
--                        Text("5.")
--                            .foregroundStyle(.primary)
-+                    VStack(spacing: 12) {
-+                        ReservoirView(
-+                            reservoirLevel: viewModel.reservoirLevel,
-+                            fillColor: viewModel.hasMinimumFill ? .green : .yellow,
-+                            maxReservoirLevel: viewModel.reservoirCapacity
-+                        )
-+                        .frame(height: 120)
-+
-                         Text(
--                            "Press the needle button and start the priming process.",
--                            comment: "Label for pressing needle button step 2.5"
-+                            String(
-+                                format: String(
-+                                    localized: "Reservoir: %.2fU / %.0fU",
-+                                    comment: "Reservoir fill level during Medtrum patch filling"
-+                                ),
-+                                viewModel.reservoirLevel,
-+                                viewModel.reservoirCapacity
-+                            )
-                         )
-                         .foregroundStyle(.primary)
--                        .frame(maxWidth: .infinity, alignment: .leading)
-+
-+                        ProgressView(progress: viewModel.reservoirProgress)
-+                            .padding(.horizontal)
-+
-+                        if viewModel.isPreparingFill {
-+                            HStack(spacing: 8) {
-+                                ActivityIndicator()
-+                                Text("Connecting to patch...", comment: "Status while connecting to Medtrum patch before filling")
-+                                    .foregroundStyle(.secondary)
-+                            }
-+                        } else if viewModel.hasMinimumFill {
-+                            Text("Minimum fill reached. You can start priming.", comment: "Status when Medtrum patch has enough insulin to prime")
-+                                .multilineTextAlignment(.center)
-+                                .foregroundStyle(.green)
-+                        } else {
-+                            Text("Fill at least 70U before priming.", comment: "Status when Medtrum patch needs more insulin before priming")
-+                                .multilineTextAlignment(.center)
-+                                .foregroundStyle(.red)
-+                        }
-                     }
-+                    .frame(maxWidth: .infinity)
-                 }
-             }
-             Spacer()
-@@ -82,24 +80,110 @@ struct PatchPrimingView: View {
-             Button(action: { viewModel.previousStep() }) {
-                 Text("Go back to pump base", comment: "label for go to pump base patch")
-             }
--            .buttonStyle(ActionButtonStyle(.secondary))
--            .disabled(viewModel.isPriming)
-+            .buttonStyle(PrimeButtonStyle(kind: .secondary))
-+            .disabled(viewModel.isPriming || viewModel.isPreparingFill)
-             .padding(.horizontal)
- 
--            Button(action: { viewModel.startPrime() }) {
--                if viewModel.isPriming {
--                    ActivityIndicator()
-+            Button(action: {
-+                if viewModel.canStartPrime {
-+                    viewModel.startPrime()
-                 } else {
-+                    viewModel.prepareForFilling()
-+                }
-+            }) {
-+                if viewModel.isPriming || viewModel.isPreparingFill {
-+                    ActivityIndicator()
-+                } else if viewModel.canStartPrime {
-                     Text("Start priming", comment: "label for prime start action")
-+                } else {
-+                    Text("Measure fill", comment: "label for checking Medtrum patch fill level")
-                 }
-             }
--            .disabled(viewModel.isPriming)
--            .buttonStyle(ActionButtonStyle())
-+            .disabled(!viewModel.canStartPrime && !viewModel.canRefreshFillReading)
-+            .buttonStyle(PrimeButtonStyle(kind: .primary))
-             .padding([.bottom, .horizontal])
-         }
-         .listStyle(InsetGroupedListStyle())
-         .edgesIgnoringSafeArea(.bottom)
-         .navigationBarBackButtonHidden(viewModel.isPriming)
-+        .sheet(isPresented: $isFillGuidePresented) {
-+            NavigationView {
-+                List {
-+                    fillGuideSections
-+                }
-+                .listStyle(InsetGroupedListStyle())
-+                .navigationTitle(Text("Fill guide", comment: "Title for Medtrum patch fill guide"))
-+                .toolbar {
-+                    ToolbarItem(placement: .confirmationAction) {
-+                        Button {
-+                            isFillGuidePresented = false
-+                        } label: {
-+                            Text("Done", comment: "Button label for closing Medtrum patch fill guide")
-+                        }
-+                    }
-+                }
-+            }
-+        }
-+    }
-+
-+    @ViewBuilder private var fillGuideSections: some View {
-+        Section {
-+            supportImage("connect_base")
-+            HStack(alignment: .top) {
-+                Text("1.")
-+                    .foregroundStyle(.primary)
-+                Text("Connect your pump base to the patch.", comment: "Label for prime step 2.1")
-+                    .foregroundStyle(.primary)
-+                    .frame(maxWidth: .infinity, alignment: .leading)
-+            }
-+        }
-+
-+        Section {
-+            supportImage("fill_reservoir")
-+            VStack(alignment: .leading) {
-+                HStack(alignment: .top) {
-+                    Text("2.")
-+                        .foregroundStyle(.primary)
-+                    Text("Fill the syringe with insulin", comment: "Label for prime step 2.2")
-+                        .foregroundStyle(.primary)
-+                        .frame(maxWidth: .infinity, alignment: .leading)
-+                }
-+                HStack(alignment: .top) {
-+                    Text("3.")
-+                        .foregroundStyle(.primary)
-+                    Text(
-+                        "Place the syringe in the patch and pull out 1 to 2 dashes of air.",
-+                        comment: "Label for prime step 2.3"
-+                    )
-+                    .foregroundStyle(.primary)
-+                    .frame(maxWidth: .infinity, alignment: .leading)
-+                }
-+                HStack(alignment: .top) {
-+                    Text("4.")
-+                        .foregroundStyle(.primary)
-+                    Text(
-+                        "Fill the patch with insulin. NOTE: A minimum of 70U is required for activation.",
-+                        comment: "Label for prime step 2.4"
-+                    )
-+                    .foregroundStyle(.primary)
-+                    .frame(maxWidth: .infinity, alignment: .leading)
-+                }
-+            }
-+        }
-+
-+        Section {
-+            supportImage("half_press_needle_button")
-+            HStack(alignment: .top) {
-+                Text("5.")
-+                    .foregroundStyle(.primary)
-+                Text(
-+                    "Press the needle button and start the priming process.",
-+                    comment: "Label for pressing needle button step 2.5"
-+                )
-+                .foregroundStyle(.primary)
-+                .frame(maxWidth: .infinity, alignment: .leading)
-+            }
-+        }
-     }
- 
-     @ViewBuilder func supportImage(_ imageName: String) -> some View {
-@@ -114,3 +198,64 @@ struct PatchPrimingView: View {
-         }
-     }
- }
-+
-+private struct PrimeButtonStyle: ButtonStyle {
-+    enum Kind {
-+        case primary
-+        case secondary
-+    }
-+
-+    let kind: Kind
-+    @Environment(\.isEnabled) private var isEnabled
-+    @Environment(\.colorScheme) private var colorScheme
-+
-+    func makeBody(configuration: Configuration) -> some View {
-+        configuration.label
-+            .font(.headline)
-+            .frame(maxWidth: .infinity)
-+            .frame(minHeight: 44)
-+            .padding(.horizontal)
-+            .foregroundStyle(foregroundColor)
-+            .background(backgroundColor)
-+            .overlay(
-+                RoundedRectangle(cornerRadius: 10)
-+                    .stroke(borderColor, lineWidth: kind == .secondary ? 1 : 0)
-+            )
-+            .clipShape(RoundedRectangle(cornerRadius: 10))
-+            .opacity(configuration.isPressed ? 0.75 : 1)
-+    }
-+
-+    private var backgroundColor: Color {
-+        guard isEnabled else {
-+            return Color(UIColor.systemGray4)
-+        }
-+
-+        switch kind {
-+        case .primary:
-+            return Color(UIColor.systemBlue)
-+        case .secondary:
-+            return colorScheme == .dark ? Color(UIColor.systemGray5) : Color(UIColor.systemGray6)
-+        }
-+    }
-+
-+    private var foregroundColor: Color {
-+        guard isEnabled else {
-+            return colorScheme == .dark ? Color(UIColor.systemGray) : Color(UIColor.secondaryLabel)
-+        }
-+
-+        switch kind {
-+        case .primary:
-+            return .white
-+        case .secondary:
-+            return colorScheme == .dark ? .white : Color(UIColor.label)
-+        }
-+    }
-+
-+    private var borderColor: Color {
-+        guard kind == .secondary, isEnabled else {
-+            return .clear
-+        }
-+
-+        return colorScheme == .dark ? Color(UIColor.systemGray2) : Color(UIColor.systemGray3)
-+    }
-+}
 diff --git a/MedtrumKitUI/Views/Settings/MedtrumKitSettings.swift b/MedtrumKitUI/Views/Settings/MedtrumKitSettings.swift
-index 35e915c..3d10d23 100644
 --- a/MedtrumKitUI/Views/Settings/MedtrumKitSettings.swift
 +++ b/MedtrumKitUI/Views/Settings/MedtrumKitSettings.swift
-@@ -64,7 +64,10 @@ struct MedtrumKitSettings: View {
+@@ -65,7 +65,10 @@
                      HStack(alignment: .top) {
                          deliveryStatus
                          Spacer()
@@ -685,59 +83,29 @@ index 35e915c..3d10d23 100644
                      }
                      .padding(.bottom, 5)
                  }
-@@ -522,6 +525,36 @@ struct MedtrumKitSettings: View {
+@@ -525,6 +528,25 @@
          }
      }
  
++    // Battery voltage is informational; do not imply an estimated charge percentage.
 +    @ViewBuilder var batteryStatus: some View {
-+        if viewModel.battery > 0 {
++        if viewModel.battery.isFinite && viewModel.battery > 0 {
 +            VStack(alignment: .trailing, spacing: 5) {
 +                Text("Battery", comment: "Header for patch battery on pod settings screen")
-+                    .foregroundColor(Color(UIColor.secondaryLabel))
-+                HStack(alignment: .center, spacing: 6) {
-+                    Image(systemName: batteryIconName)
-+                        .font(.system(size: 19, weight: .semibold))
-+                        .foregroundColor(batteryColor)
++                    .foregroundStyle(.secondary)
++                HStack(spacing: 6) {
++                    Image(systemName: "bolt.circle")
++                        .foregroundStyle(.secondary)
++                        .accessibilityHidden(true)
 +                    Text(viewModel.batteryText(for: viewModel.battery))
 +                        .font(.subheadline.weight(.semibold))
-+                        .foregroundColor(.secondary)
++                        .foregroundStyle(.secondary)
 +                        .fixedSize()
 +                }
 +            }
 +        }
 +    }
 +
-+    private var batteryIconName: String {
-+        if viewModel.battery > 1.25 {
-+            return "battery.100"
-+        }
-+
-+        if viewModel.battery > 1.15 {
-+            return "battery.50"
-+        }
-+
-+        return "battery.25"
-+    }
-+
      var deliveryStatus: some View {
          VStack(alignment: .leading, spacing: 5) {
              Text(deliverySectionTitle)
-@@ -657,6 +690,18 @@ struct MedtrumKitSettings: View {
-         return guidanceColors.critical
-     }
- 
-+    public var batteryColor: Color {
-+        if viewModel.battery > 1.25 {
-+            return .green
-+        }
-+
-+        if viewModel.battery > 1.15 {
-+            return guidanceColors.warning
-+        }
-+
-+        return guidanceColors.critical
-+    }
-+
-     public var progressColor: Color {
-         switch viewModel.patchLifecycleState {
-         case .active:

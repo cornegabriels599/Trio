@@ -15,6 +15,7 @@ jobs:
     env:
       DESTINATION: platform=iOS Simulator,name=iPhone 17,OS=27.0
       EXPECTED_DRIVER: 75a01bb729cbb5c238a7657b181c13b9b2cdd2bb
+      EXPECTED_MEDTRUM: f6949d72e85a67f5a26027399b877b10e7dc4a7a
     steps:
       - name: Checkout pinned source (read only)
         uses: actions/checkout@v5
@@ -29,6 +30,16 @@ jobs:
           set -euo pipefail
           git submodule status --recursive
           test "$(git -C LibreTransmitter rev-parse HEAD)" = "$EXPECTED_DRIVER"
+          test "$(git -C MedtrumKit rev-parse HEAD)" = "$EXPECTED_MEDTRUM"
+
+      - name: Apply remaining custom Medtrum display patch (native priming unchanged)
+        shell: bash
+        run: |
+          set -euo pipefail
+          git -C MedtrumKit apply --check "$GITHUB_WORKSPACE/patches/medtrum-fill-indicator.patch"
+          git -C MedtrumKit apply "$GITHUB_WORKSPACE/patches/medtrum-fill-indicator.patch"
+          git -C MedtrumKit diff --stat
+          git -C MedtrumKit diff --exit-code -- MedtrumKit/PumpManager MedtrumKitUI/ViewModels/Onboarding MedtrumKitUI/Views/Onboarding
 
       - name: Select Xcode 27
         shell: bash
@@ -53,7 +64,7 @@ jobs:
           set -o pipefail
           xcodebuild build-for-testing -workspace Trio.xcworkspace -scheme "Trio Integration Tests" -destination "$DESTINATION" -onlyUsePackageVersionsFromResolvedFile -disableAutomaticPackageResolution -skipPackagePluginValidation -skipMacroValidation CODE_SIGN_IDENTITY="-" CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="" PROVISIONING_PROFILE_SPECIFIER="" 2>&1 | tee build.log
 
-      - name: Run Trio and LibreTransmitter tests
+      - name: Run Trio, LibreTransmitter and MedtrumKit tests
         shell: bash
         run: |
           set -o pipefail
