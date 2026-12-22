@@ -229,12 +229,7 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
             return nil
         }
         do {
-            let reservoir: Decimal?
-            if apsManager.pumpDisplayState.value != nil {
-                reservoir = await fileStorage.retrieveAsync(OpenAPS.Monitor.reservoir, as: Decimal.self)
-            } else {
-                reservoir = nil
-            }
+            let reservoir = apsManager.pumpManager?.currentReservoir
             let sensorExpiresAt = await MainActor.run { self.fetchGlucoseManager.sensorExpiresAt }
             let context = CoreDataStack.shared.newTaskContext()
             context.name = "setupWatchState"
