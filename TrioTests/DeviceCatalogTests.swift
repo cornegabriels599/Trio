@@ -490,15 +490,19 @@ import UIKit
         #expect(SensorType(patchInfo: patch([0xE9, 0x00, 0x31, 0x01, 0x00, 0x00])) == .libre2)
     }
 
-    @Test("US, CA, Libre 3 and Gen2 patch prefixes stay rejected")
-    func testUnsupportedLibrePatchPrefixesAreRejected() {
+    @Test("Libre 2 generation is determined before region for family 3")
+    func testLibrePatchGenerationAndRegion() {
         func patch(_ bytes: [UInt8]) -> Data { Data(bytes) }
 
-        #expect(SensorType(patchInfo: patch([0x76, 0x00, 0x30, 0x02, 0x00, 0x00])) == .libre2US)
-        #expect(SensorType(patchInfo: patch([0x76, 0x00, 0x30, 0x04, 0x00, 0x00])) == .libre2CA)
+        #expect(SensorType(patchInfo: patch([0x76, 0x00, 0x38, 0x02, 0x00, 0x00])) == .libre2)
+        #expect(SensorType(patchInfo: patch([0x76, 0x00, 0x30, 0x02, 0x00, 0x00])) == .libre2)
+        #expect(SensorType(patchInfo: patch([0x76, 0x00, 0x39, 0x02, 0x00, 0x00])) == .libre2US)
+        #expect(SensorType(patchInfo: patch([0x76, 0x00, 0x38, 0x04, 0x00, 0x00])) == .libre2)
+        #expect(SensorType(patchInfo: patch([0x76, 0x00, 0x30, 0x04, 0x00, 0x00])) == .libre2)
+        #expect(SensorType(patchInfo: patch([0x76, 0x00, 0x39, 0x04, 0x00, 0x00])) == .libre2CA)
         #expect(SensorType(patchInfo: patch([0x2C, 0x0A, 0x3A, 0x02, 0x00, 0x00])) == .libre2US)
         // Libre 2+ LA / RU Gen2: family 3 but generation >= 9
-        #expect(SensorType(patchInfo: patch([0x2B, 0x0A, 0x3A, 0x08, 0x00, 0x00])) == .unknown)
+        #expect(SensorType(patchInfo: patch([0x2B, 0x0A, 0x3A, 0x08, 0x00, 0x00])) == .libre2Gen2)
         #expect(SensorType(patchInfo: Data(repeating: 0x00, count: 24)) == .libre3)
         #expect(SensorType(patchInfo: patch([0xDF, 0x00, 0x00, 0x00, 0x00, 0x00])) == .libre1)
     }
