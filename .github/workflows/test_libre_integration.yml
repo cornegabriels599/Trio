@@ -10,10 +10,10 @@ permissions:
 jobs:
   integration:
     if: github.repository == 'cornegabriels599/Trio' && github.ref == 'refs/heads/test/trio-1.1.0-libre-driver'
-    runs-on: xcode-27
+    runs-on: macos-26-intel
     timeout-minutes: 60
     env:
-      DESTINATION: platform=iOS Simulator,name=iPhone 17,OS=27.0
+      DESTINATION: platform=iOS Simulator,name=iPhone 17,OS=26.5
       EXPECTED_DRIVER: 75a01bb729cbb5c238a7657b181c13b9b2cdd2bb
       EXPECTED_MEDTRUM: f6949d72e85a67f5a26027399b877b10e7dc4a7a
     steps:
@@ -44,15 +44,15 @@ jobs:
       - name: Update Medtrum test calls for the LoopKit decision ID
         run: git -C MedtrumKit apply "$GITHUB_WORKSPACE/.github/scripts/medtrum-tests.patch"
 
-      - name: Select Xcode 27
+      - name: Select Xcode 26.5
         shell: bash
         run: |
-          if [ -d /Applications/Xcode_27.0.app/Contents/Developer ]; then
-            sudo xcode-select --switch /Applications/Xcode_27.0.app/Contents/Developer
+          if [ -d /Applications/Xcode_26.5.app/Contents/Developer ]; then
+            sudo xcode-select --switch /Applications/Xcode_26.5.app/Contents/Developer
           fi
           version="$(xcodebuild -version)"
           printf '%s\n' "$version"
-          [[ "$version" == 'Xcode 27'* ]]
+          [[ "$version" == 'Xcode 26.5'* ]]
           xcrun simctl list devices available
 
       - name: Resolve dependencies
