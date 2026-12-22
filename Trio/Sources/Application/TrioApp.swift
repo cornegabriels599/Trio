@@ -152,7 +152,7 @@ extension Notification.Name {
         do {
             return try coreDataStack.persistentContainer.viewContext.count(for: request) > 0
         } catch {
-            warning(.service, "Unable to count contact image entries", error: error)
+            warning(.storage, "Unable to count contact image entries", error: error)
             return false
         }
     }

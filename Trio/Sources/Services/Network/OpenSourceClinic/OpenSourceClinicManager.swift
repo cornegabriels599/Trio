@@ -168,7 +168,7 @@ final class BaseOpenSourceClinicManager: OpenSourceClinicManager, Injectable {
                 try self.pumpController.performFetch()
                 try self.determinationController.performFetch()
             } catch {
-                warning(.service, "Diabeside failed to start Core Data observers", error: error)
+                warning(.storage, "Diabeside failed to start Core Data observers", error: error)
             }
         }
 
@@ -242,9 +242,9 @@ final class BaseOpenSourceClinicManager: OpenSourceClinicManager, Injectable {
                     }
                 }
                 self.lastSyncDate = Date()
-                debug(.service, "Diabeside sync succeeded")
+                debug(.remote, "Diabeside sync succeeded")
             } catch {
-                warning(.service, "Diabeside sync failed", error: error)
+                warning(.remote, "Diabeside sync failed", error: error)
             }
         }
         inFlightSync = task
