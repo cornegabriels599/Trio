@@ -1380,7 +1380,7 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
 
 // TODO: - is there a better approach than setting up the watch state every time a setting has changed?
 extension BaseWatchManager: SettingsObserver, PumpSettingsObserver, PumpReservoirObserver {
-    func pumpReservoirDidChange(_: Decimal) {
+    func pumpReservoirDidChange(_: Decimal?) {
         refreshDeviceStatus()
     }
 
