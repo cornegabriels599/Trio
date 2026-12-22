@@ -1,0 +1,39 @@
+--- a/MedtrumKitTests/PumpManager/EnactBolusTests.swift
++++ b/MedtrumKitTests/PumpManager/EnactBolusTests.swift
+@@ -39,3 +39,3 @@
+         let first = expectation(description: "first bolus")
+-        pumpManager.enactBolus(units: 2.8, activationType: .manualNoRecommendation) { error in
++        pumpManager.enactBolus(decisionId: nil, units: 2.8, activationType: .manualNoRecommendation) { error in
+             XCTAssertNil(error)
+@@ -45,3 +45,3 @@
+         let second = expectation(description: "second bolus")
+-        pumpManager.enactBolus(units: 0.3, activationType: .automatic) { error in
++        pumpManager.enactBolus(decisionId: nil, units: 0.3, activationType: .automatic) { error in
+             guard case let .deviceState(deviceError)? = error,
+@@ -67,3 +67,3 @@
+         let failed = expectation(description: "failed bolus")
+-        pumpManager.enactBolus(units: 1, activationType: .manualNoRecommendation) { error in
++        pumpManager.enactBolus(decisionId: nil, units: 1, activationType: .manualNoRecommendation) { error in
+             XCTAssertNotNil(error)
+@@ -77,3 +77,3 @@
+         let retried = expectation(description: "retried bolus")
+-        pumpManager.enactBolus(units: 1, activationType: .manualNoRecommendation) { error in
++        pumpManager.enactBolus(decisionId: nil, units: 1, activationType: .manualNoRecommendation) { error in
+             XCTAssertNil(error)
+--- a/MedtrumKitTests/PumpManager/EnactDoseFloorTests.swift
++++ b/MedtrumKitTests/PumpManager/EnactDoseFloorTests.swift
+@@ -41,3 +41,3 @@
+         let done = expectation(description: "temp basal")
+-        pumpManager.enactTempBasal(unitsPerHour: unitsPerHour, for: .minutes(30)) { error in
++        pumpManager.enactTempBasal(decisionId: nil, unitsPerHour: unitsPerHour, for: .minutes(30)) { error in
+             XCTAssertNil(error)
+@@ -50,3 +50,3 @@
+         let done = expectation(description: "bolus")
+-        pumpManager.enactBolus(units: units, activationType: .manualNoRecommendation) { error in
++        pumpManager.enactBolus(decisionId: nil, units: units, activationType: .manualNoRecommendation) { error in
+             XCTAssertNil(error)
+@@ -117,3 +117,3 @@
+         let done = expectation(description: "bolus")
+-        pumpManager.enactBolus(units: 0.03, activationType: .manualNoRecommendation) { error in
++        pumpManager.enactBolus(decisionId: nil, units: 0.03, activationType: .manualNoRecommendation) { error in
+             guard case let .deviceState(deviceError)? = error,

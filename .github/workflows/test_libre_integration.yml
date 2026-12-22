@@ -41,6 +41,9 @@ jobs:
           git -C MedtrumKit diff --stat
           git -C MedtrumKit diff --exit-code -- MedtrumKit/PumpManager MedtrumKitUI/ViewModels/Onboarding MedtrumKitUI/Views/Onboarding
 
+      - name: Update Medtrum test calls for the LoopKit decision ID
+        run: git -C MedtrumKit apply "$GITHUB_WORKSPACE/.github/scripts/medtrum-tests.patch"
+
       - name: Select Xcode 27
         shell: bash
         run: |
