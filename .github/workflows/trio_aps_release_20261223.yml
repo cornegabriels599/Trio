@@ -1,0 +1,171 @@
+name: Trio APS 1.1.0 - one-time TestFlight
+run-name: Custom Trio APS 1.1.0 (one-time)
+on:
+  push:
+    branches:
+      - release/trio-aps-1.1.0-20261223
+permissions:
+  contents: read
+concurrency:
+  group: custom-trio-aps-testflight
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.repository == 'cornegabriels599/Trio' && github.ref == 'refs/heads/release/trio-aps-1.1.0-20261223' && github.event.created == true
+    runs-on: macos-26-intel
+    timeout-minutes: 90
+    steps:
+      - name: Checkout exact release candidate
+        uses: actions/checkout@v5
+        with:
+          submodules: recursive
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Verify tested tree and driver pins
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "002b436fdddb85b05c67f3d01133ca0de4305712"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/trio_aps_release_20261223.yml"
+          test "$(git rev-parse 'HEAD^1^{tree}')" = "af53bced40cfb76f00ae0c39f1c823076f5bdab8"
+          test "$(git -C LibreTransmitter rev-parse HEAD)" = "75a01bb729cbb5c238a7657b181c13b9b2cdd2bb"
+          test "$(git -C MedtrumKit rev-parse HEAD)" = "f6949d72e85a67f5a26027399b877b10e7dc4a7a"
+          test "$(find patches -maxdepth 1 -name '*.patch' -print | sort)" = "patches/medtrum-fill-indicator.patch"
+          git -C MedtrumKit apply --check "$GITHUB_WORKSPACE/patches/medtrum-fill-indicator.patch"
+          git -C MedtrumKit apply "$GITHUB_WORKSPACE/patches/medtrum-fill-indicator.patch"
+          git -C MedtrumKit diff --exit-code -- MedtrumKit/PumpManager MedtrumKitUI/ViewModels/Onboarding MedtrumKitUI/Views/Onboarding ':(exclude)MedtrumKitUI/Views/Onboarding/PatchPrimingView.swift'
+          echo 'fbacfc217ce96b5a6ad54eb9ae3f677f00ada562b7ceedb2ea538980957e9638  MedtrumKit/MedtrumKitUI/Views/Onboarding/PatchPrimingView.swift' | shasum -a 256 -c -
+
+      - name: Select Xcode used in simulator validation
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -d /Applications/Xcode_26.5.app/Contents/Developer ]; then
+            sudo xcode-select --switch /Applications/Xcode_26.5.app/Contents/Developer
+          fi
+          version="$(xcodebuild -version)"
+          printf '%s\n' "$version"
+          [[ "$version" == 'Xcode 26.5'* ]]
+
+      - name: Apply exact existing custom app identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash .github/scripts/apply_app_flavor.sh upgrade/trio-1.0
+          grep -Fx 'APP_DISPLAY_NAME = Trio' Config.xcconfig
+          grep -Fx 'BUNDLE_IDENTIFIER = org.nightscout.$(DEVELOPMENT_TEAM).trio' Config.xcconfig
+          grep -Fx 'APP_URL_SCHEME = Trio' Config.xcconfig
+          grep -Fx 'TRIO_APP_GROUP_ID = group.org.nightscout.$(DEVELOPMENT_TEAM).trio.trio-app-group' Config.xcconfig
+          grep -Fx 'APP_VERSION = 1.1.0' Config.xcconfig
+          echo 'SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) DEV_BRANCH_WARNING_DISABLED' >> ConfigOverride.xcconfig
+
+      - name: Verify Watch device status formatting
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcrun swiftc -sdk "$(xcrun --sdk watchos --show-sdk-path)" -target arm64_32-apple-watchos10.0 -typecheck Trio/Sources/Models/WatchMessageKeys.swift
+          swiftc Trio/Sources/Models/WatchMessageKeys.swift scripts/test_watch_device_status.swift -o "$RUNNER_TEMP/watch-device-status-checks"
+          "$RUNNER_TEMP/watch-device-status-checks"
+
+      - name: Resolve pinned release dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -resolvePackageDependencies -workspace Trio.xcworkspace -scheme Trio -onlyUsePackageVersionsFromResolvedFile > "$RUNNER_TEMP/resolve.log" 2>&1 || { echo "::error::Release dependency resolution failed."; exit 1; }
+
+      - name: Install release tooling without exposing logs
+        shell: bash
+        run: |
+          set -euo pipefail
+          bundle install > "$RUNNER_TEMP/bundle.log" 2>&1 || { echo "::error::Ruby dependencies failed."; exit 1; }
+
+      - name: Prevent profile or certificate regeneration
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("fastlane/Fastfile")
+          s = p.read_text()
+          a = '    match(\n      type: "appstore",'
+          b = '    match(\n      readonly: true,\n      type: "appstore",'
+          assert s.count(a) >= 1
+          s = s.replace(a, b, 1)
+          old = '      UI.important("Regenerating profiles without #{app_group}: #{stale.join(\', \')}")'
+          assert s.count(old) == 1
+          s = s.replace(old, '      UI.user_error!("Existing provisioning profiles lack the expected app group. No profiles changed.")', 1)
+          old = '    previous_build_number = latest_testflight_build_number('
+          assert s.count(old) == 1
+          s = s.replace(old, '    UI.user_error!("Existing TestFlight app not found.") unless Spaceship::ConnectAPI::App.find(ENV["BUNDLE_ID"])\n\n' + old, 1)
+          p.write_text(s)
+          PY
+          bundle exec ruby -c fastlane/Fastfile
+
+      - name: Build signed custom app (existing profiles only)
+        shell: bash
+        env:
+          TEAMID: ${{ secrets.TEAMID }}
+          GH_PAT: ${{ secrets.GH_PAT }}
+          FASTLANE_KEY_ID: ${{ secrets.FASTLANE_KEY_ID }}
+          FASTLANE_ISSUER_ID: ${{ secrets.FASTLANE_ISSUER_ID }}
+          FASTLANE_KEY: ${{ secrets.FASTLANE_KEY }}
+          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+          MATCH_READONLY: "true"
+        run: |
+          set -euo pipefail
+          if ! bundle exec fastlane build_trio > "$RUNNER_TEMP/archive.log" 2>&1; then
+            stage="$(cat fastlane/build_stage.txt 2>/dev/null || true)"
+            case "$stage" in
+              setup|match|compile) echo "::error::Signed release build failed in $stage. No upload or signing recovery attempted." ;;
+              *) echo "::error::Signed release build failed. No upload or signing recovery attempted." ;;
+            esac
+            exit 1
+          fi
+
+      - name: Verify signed archive identity before TestFlight
+        shell: bash
+        env:
+          TEAMID: ${{ secrets.TEAMID }}
+        run: |
+          set -euo pipefail
+          test -s Trio.ipa
+          mkdir -p "$RUNNER_TEMP/ipa-check"
+          unzip -q Trio.ipa -d "$RUNNER_TEMP/ipa-check"
+          python3 - <<'PY'
+          import os, pathlib, plistlib
+          p = pathlib.Path(os.environ["RUNNER_TEMP"]) / "ipa-check" / "Payload" / "Trio.app" / "Info.plist"
+          with p.open("rb") as f: info = plistlib.load(f)
+          expected = "org.nightscout." + os.environ["TEAMID"] + ".trio"
+          assert info["CFBundleIdentifier"] == expected, "Unexpected app identity"
+          assert info["CFBundleShortVersionString"] == "1.1.0", "Unexpected app version"
+          assert info["CFBundleDisplayName"] == "Trio", "Unexpected app display name"
+          version = str(info["CFBundleVersion"])
+          assert version.isdigit(), "Unexpected build number"
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+              print("Verified existing custom Trio APS identity, version 1.1.0, build " + version, file=out)
+          PY
+          codesign --verify --deep --strict "$RUNNER_TEMP/ipa-check/Payload/Trio.app"
+          codesign -d --entitlements :- "$RUNNER_TEMP/ipa-check/Payload/Trio.app" > "$RUNNER_TEMP/app-entitlements.plist" 2>/dev/null
+          python3 - <<'PY'
+          import os, pathlib, plistlib
+          p = pathlib.Path(os.environ["RUNNER_TEMP"]) / "app-entitlements.plist"
+          with p.open("rb") as f: ent = plistlib.load(f)
+          group = "group.org.nightscout." + os.environ["TEAMID"] + ".trio.trio-app-group"
+          assert group in ent.get("com.apple.security.application-groups", []), "Unexpected app group"
+          PY
+
+      - name: Upload once to existing TestFlight app
+        shell: bash
+        env:
+          TEAMID: ${{ secrets.TEAMID }}
+          FASTLANE_KEY_ID: ${{ secrets.FASTLANE_KEY_ID }}
+          FASTLANE_ISSUER_ID: ${{ secrets.FASTLANE_ISSUER_ID }}
+          FASTLANE_KEY: ${{ secrets.FASTLANE_KEY }}
+        run: |
+          set -euo pipefail
+          bundle exec fastlane release > "$RUNNER_TEMP/testflight-upload.log" 2>&1 || {
+            echo "::error::TestFlight upload lane did not finish. Verify App Store Connect before retrying."
+            exit 1
+          }
+          echo "Fastlane TestFlight upload succeeded. Apple processing may still be pending. No public IPA, log, symbols or profiles uploaded." >> "$GITHUB_STEP_SUMMARY"
