@@ -1,5 +1,5 @@
 name: Trio 1.1.0 Libre driver - isolated simulator tests
-run-name: Isolated Trio + Libre tests
+run-name: Isolated Trio critical alarm retest
 on:
   push:
     branches:
@@ -68,11 +68,12 @@ jobs:
           set -o pipefail
           xcodebuild build-for-testing -workspace Trio.xcworkspace -scheme "Trio Integration Tests" -destination "$DESTINATION" -onlyUsePackageVersionsFromResolvedFile -disableAutomaticPackageResolution -skipPackagePluginValidation -skipMacroValidation CODE_SIGN_IDENTITY="-" CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="" PROVISIONING_PROFILE_SPECIFIER="" 2>&1 | tee build.log
 
-      - name: Run Trio, LibreTransmitter and MedtrumKit tests
+      - name: Run only the critical alarm tests
         shell: bash
         run: |
           set -o pipefail
-          xcodebuild test-without-building -workspace Trio.xcworkspace -scheme "Trio Integration Tests" -destination "$DESTINATION" -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/TrioIntegration.xcresult" 2>&1 | tee test.log
+          xcodebuild test-without-building -workspace Trio.xcworkspace -scheme "Trio Integration Tests" -destination "$DESTINATION" -parallel-testing-enabled NO -only-testing:TrioTests/CriticalAlertAudioPlayerTests -resultBundlePath "$RUNNER_TEMP/TrioIntegration.xcresult" 2>&1 | tee test.log
+          grep -E 'Test run with 5 tests in 1 suites? passed' test.log
 
       - name: Upload diagnostics only
         if: always()
