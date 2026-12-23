@@ -109,3 +109,34 @@ diff --git a/MedtrumKitUI/Views/Settings/MedtrumKitSettings.swift b/MedtrumKitUI
      var deliveryStatus: some View {
          VStack(alignment: .leading, spacing: 5) {
              Text(deliverySectionTitle)
+diff --git a/MedtrumKitUI/Views/Onboarding/PatchPrimingView.swift b/MedtrumKitUI/Views/Onboarding/PatchPrimingView.swift
+--- a/MedtrumKitUI/Views/Onboarding/PatchPrimingView.swift
++++ b/MedtrumKitUI/Views/Onboarding/PatchPrimingView.swift
+@@ -103,6 +103,27 @@
+                 }
+             }
+ 
++            // Visual fill assistance only: use the existing measured reservoir value.
++            // Keep the native patch status and priming decision unchanged.
++            if !viewModel.isPriming, let reservoirLevel = viewModel.reservoirLevel {
++                let capacity: Double = viewModel.is300u ? 300 : 200
++                if reservoirLevel.isFinite, reservoirLevel >= 0, reservoirLevel <= capacity {
++                    VStack(spacing: 8) {
++                        ReservoirView(
++                            reservoirLevel: reservoirLevel,
++                            fillColor: .accentColor,
++                            maxReservoirLevel: capacity
++                        )
++                        .frame(height: 120)
++
++                        ProgressView(value: reservoirLevel, total: capacity)
++                            .padding(.horizontal)
++                    }
++                    .frame(maxWidth: .infinity)
++                    .accessibilityHidden(true) // The measured value is already announced above.
++                }
++            }
++
+             if let detail = viewModel.status.detail {
+                 Text(detail)
+                     .font(.footnote)

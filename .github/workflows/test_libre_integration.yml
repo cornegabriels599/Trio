@@ -39,7 +39,8 @@ jobs:
           git -C MedtrumKit apply --check "$GITHUB_WORKSPACE/patches/medtrum-fill-indicator.patch"
           git -C MedtrumKit apply "$GITHUB_WORKSPACE/patches/medtrum-fill-indicator.patch"
           git -C MedtrumKit diff --stat
-          git -C MedtrumKit diff --exit-code -- MedtrumKit/PumpManager MedtrumKitUI/ViewModels/Onboarding MedtrumKitUI/Views/Onboarding
+          git -C MedtrumKit diff --exit-code -- MedtrumKit/PumpManager MedtrumKitUI/ViewModels/Onboarding MedtrumKitUI/Views/Onboarding ':(exclude)MedtrumKitUI/Views/Onboarding/PatchPrimingView.swift'
+          echo 'fbacfc217ce96b5a6ad54eb9ae3f677f00ada562b7ceedb2ea538980957e9638  MedtrumKit/MedtrumKitUI/Views/Onboarding/PatchPrimingView.swift' | shasum -a 256 -c -
 
       - name: Update Medtrum test calls for the LoopKit decision ID
         run: git -C MedtrumKit apply "$GITHUB_WORKSPACE/.github/scripts/medtrum-tests.patch"
