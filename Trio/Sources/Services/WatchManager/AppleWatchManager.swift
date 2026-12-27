@@ -743,11 +743,19 @@ final class BaseWatchManager: NSObject, WCSessionDelegate, Injectable, WatchMana
         return Self.watchStateToDictionary(from: state)
     }
 
+    // WatchConnectivity may block on IPC. Serialize state snapshots off the main
+    // thread so a slow write cannot stall a scene transition or a Watch reply.
+    private let contextQueue = DispatchQueue(label: "Trio.Watch.applicationContext", qos: .utility)
+
     @MainActor private func updateApplicationContext(with payload: [String: Any]) {
-        do {
-            try session?.updateApplicationContext([WatchMessageKeys.watchState: payload])
-        } catch {
-            warning(.watch, "Updating the watch application context failed", error: error)
+        guard let session else { return }
+        contextQueue.async { [weak session] in
+            guard let session, session.activationState == .activated else { return }
+            do {
+                try session.updateApplicationContext([WatchMessageKeys.watchState: payload])
+            } catch {
+                warning(.watch, "Updating the watch application context failed", error: error)
+            }
         }
     }
 

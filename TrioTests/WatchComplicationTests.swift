@@ -610,6 +610,7 @@ import WatchConnectivity
         entityChanges.send(entityChange("GlucoseStored"))
         try await transport.waitForApplicationContexts(6)
         #expect(transport.applicationContexts.map(\.keys.first) == [String?](repeating: WatchMessageKeys.watchState, count: 6))
+        #expect(!transport.wroteContextOnMainThread)
         #expect(transport.messages.isEmpty)
     }
 }
@@ -623,6 +624,8 @@ private final class FakeWatchTransport: WatchStateTransport {
     let remainingComplicationUserInfoTransfers = 0
     let outstandingUserInfoTransfers: [WCSessionUserInfoTransfer] = []
     private let lock = NSLock()
+    private var mainThreadWrite = false
+    var wroteContextOnMainThread: Bool { lock.withLock { mainThreadWrite } }
     private var recordedContexts: [[String: Any]] = []
     private var recordedMessages: [[String: Any]] = []
 
@@ -636,7 +639,10 @@ private final class FakeWatchTransport: WatchStateTransport {
     }
 
     func updateApplicationContext(_ applicationContext: [String: Any]) throws {
-        lock.withLock { recordedContexts.append(applicationContext) }
+        lock.withLock {
+            mainThreadWrite = mainThreadWrite || Thread.isMainThread
+            recordedContexts.append(applicationContext)
+        }
     }
 
     func transferUserInfo(_: [String: Any]) -> WCSessionUserInfoTransfer { WCSessionUserInfoTransfer() }
