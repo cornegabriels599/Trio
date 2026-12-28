@@ -1,0 +1,87 @@
+name: Trio APS archive regression (one-time)
+run-name: Isolated archive guard regression
+on:
+  push:
+    branches:
+      - test/trio-aps-archive-guard-arm64-20261228
+permissions:
+  contents: read
+jobs:
+  integration:
+    if: github.repository == 'cornegabriels599/Trio' && github.ref == 'refs/heads/test/trio-aps-archive-guard-arm64-20261228'
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      DESTINATION: platform=iOS Simulator,name=iPhone 17,OS=26.5
+      EXPECTED_DRIVER: 75a01bb729cbb5c238a7657b181c13b9b2cdd2bb
+      EXPECTED_MEDTRUM: f6949d72e85a67f5a26027399b877b10e7dc4a7a
+    steps:
+      - name: Checkout pinned source (read only)
+        uses: actions/checkout@v5
+        with:
+          submodules: recursive
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Verify only workflow differs from archive fix
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "4e5e2a9486e788d2c95f62312a0605f559dfe2a0"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/trio_aps_archive_guard_20261228.yml"
+
+      - name: Verify the exact Libre driver
+        shell: bash
+        run: |
+          set -euo pipefail
+          git submodule status --recursive
+          test "$(git -C LibreTransmitter rev-parse HEAD)" = "$EXPECTED_DRIVER"
+          test "$(git -C MedtrumKit rev-parse HEAD)" = "$EXPECTED_MEDTRUM"
+
+      - name: Apply remaining custom Medtrum display patch (native priming unchanged)
+        shell: bash
+        run: |
+          set -euo pipefail
+          git -C MedtrumKit apply --check "$GITHUB_WORKSPACE/patches/medtrum-fill-indicator.patch"
+          git -C MedtrumKit apply "$GITHUB_WORKSPACE/patches/medtrum-fill-indicator.patch"
+          git -C MedtrumKit diff --stat
+          git -C MedtrumKit diff --exit-code -- MedtrumKit/PumpManager MedtrumKitUI/ViewModels/Onboarding MedtrumKitUI/Views/Onboarding ':(exclude)MedtrumKitUI/Views/Onboarding/PatchPrimingView.swift'
+          echo 'fbacfc217ce96b5a6ad54eb9ae3f677f00ada562b7ceedb2ea538980957e9638  MedtrumKit/MedtrumKitUI/Views/Onboarding/PatchPrimingView.swift' | shasum -a 256 -c -
+
+      - name: Update Medtrum test calls for the LoopKit decision ID
+        run: git -C MedtrumKit apply "$GITHUB_WORKSPACE/.github/scripts/medtrum-tests.patch"
+
+      - name: Select Xcode 26.5
+        shell: bash
+        run: |
+          if [ -d /Applications/Xcode_26.5.app/Contents/Developer ]; then
+            sudo xcode-select --switch /Applications/Xcode_26.5.app/Contents/Developer
+          fi
+          version="$(xcodebuild -version)"
+          printf '%s\n' "$version"
+          [[ "$version" == 'Xcode 26.5'* ]]
+          xcrun simctl list devices available
+
+      - name: Resolve dependencies
+        shell: bash
+        run: |
+          set -o pipefail
+          xcodebuild -resolvePackageDependencies -workspace Trio.xcworkspace -scheme "Trio Integration Tests" -onlyUsePackageVersionsFromResolvedFile 2>&1 | tee resolve.log
+
+      - name: Build Trio and driver for iOS simulator testing (no distribution)
+        shell: bash
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -workspace Trio.xcworkspace -scheme "Trio Integration Tests" -destination "$DESTINATION" -onlyUsePackageVersionsFromResolvedFile -disableAutomaticPackageResolution -skipPackagePluginValidation -skipMacroValidation CODE_SIGN_IDENTITY="-" CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="" PROVISIONING_PROFILE_SPECIFIER="" 2>&1 | tee build.log
+
+      - name: Run archive schema regression only
+        shell: bash
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building -workspace Trio.xcworkspace -scheme "Trio Integration Tests" -destination "$DESTINATION" -parallel-testing-enabled NO -only-testing:TrioTests/ClinicArchiveSchemaTests -resultBundlePath "$RUNNER_TEMP/TrioIntegration.xcresult" 2>&1 | tee test.log
+
+      - name: Note test scope
+        if: always()
+        shell: bash
+        run: |
+          echo "Simulator build/test only. No signing certificates, TestFlight, production release, physical sensor or pump operation." >> "$GITHUB_STEP_SUMMARY"
