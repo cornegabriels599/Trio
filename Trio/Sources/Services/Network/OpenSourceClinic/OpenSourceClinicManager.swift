@@ -535,10 +535,15 @@ private struct AutotuneFile: Decodable {
 
 
 // Read-only export. The archive has its own cursor and never gates a normal sync.
-private actor ClinicArchive {
+actor ClinicArchive {
+    enum SchemaError: Error, Equatable {
+        case storeUnavailable
+        case missingEntity(String)
+    }
+
     static let shared = ClinicArchive()
     private var running = false
-    private static let columns: [String: [String]] = [
+    static let columns: [String: [String]] = [
         "BolusStored": ["amount", "isExternal", "isSMB", "programmedAmount", "pumpEvent"],
         "CarbEntryStored": ["carbs", "date", "fat", "isFPU", "isUploadedToHealth", "isUploadedToNS", "isUploadedToTidepool", "protein"],
         "ContactImageEntryStored": ["bobbleShowDelta", "bobbleShowMinutesAgo", "bottom", "colorMode", "backgroundMode", "fontSize", "fontSizeSecondary", "fontWeight", "fontWidth", "hasHighContrast", "layout", "primary", "ring", "ringGap", "ringWidth", "top"],
@@ -552,7 +557,6 @@ private actor ClinicArchive {
         "OverrideRunStored": ["endDate", "isUploadedToNS", "startDate", "target", "override"],
         "OverrideStored": ["advancedSettings", "cr", "date", "duration", "enabled", "end", "indefinite", "isf", "isfAndCr", "isPreset", "isUploadedToNS", "orderPosition", "percentage", "smbIsOff", "smbIsScheduledOff", "smbMinutes", "start", "target", "uamMinutes", "overrideRun"],
         "PumpEventStored": ["actionDuration", "insulinType", "isMutable", "isUploadedToHealth", "isUploadedToNS", "isUploadedToTidepool", "peakTime", "timestamp", "type", "bolus", "tempBasal"],
-        "StatsData": ["lastrun"],
         "TDDStored": ["bolus", "date", "scheduledBasal", "tempBasal", "total", "weightedAverage"],
         "TempBasalStored": ["deliveredUnits", "duration", "endDate", "isScheduledBasal", "rate", "startDate", "tempType", "pumpEvent"],
         "TempTargetRunStored": ["endDate", "isUploadedToNS", "startDate", "target", "tempTarget"],
@@ -680,9 +684,19 @@ private actor ClinicArchive {
         }
     }
 
-    private static func objectIDs(_ context: NSManagedObjectContext, kind: String, since: Date?) throws -> [NSManagedObjectID] {
+    static func objectIDs(_ context: NSManagedObjectContext, kind: String, since: Date?) throws -> [NSManagedObjectID] {
         guard let since else {
-            let request = NSFetchRequest<NSManagedObjectID>(entityName: kind)
+            // A name not present in the active model can raise an Objective-C exception,
+            // rather than a Swift Error, when Core Data resolves the fetch request.
+            // Resolve it before fetching so archive failures stay recoverable.
+            guard let coordinator = context.persistentStoreCoordinator,
+                  !coordinator.persistentStores.isEmpty
+            else { throw SchemaError.storeUnavailable }
+            guard let entity = coordinator.managedObjectModel.entitiesByName[kind] else {
+                throw SchemaError.missingEntity(kind)
+            }
+            let request = NSFetchRequest<NSManagedObjectID>()
+            request.entity = entity
             request.resultType = .managedObjectIDResultType
             return try context.fetch(request)
         }
